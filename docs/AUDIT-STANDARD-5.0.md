@@ -1,4 +1,4 @@
-# 第 5 章 组件
+# 规范 5.0 · 组件逐个核对记录（Figma 和代码）
 
 > 5.0 草稿。按组推进，本文件逐组追加。格式见 PLAN-2.0「组件对齐的处理规则」。
 > 标「待选」的等用户在 Figma「方案 · 2.0 · 规范 5.0」页选完再定稿。
@@ -62,7 +62,7 @@
 
 ### Switch 开关
 
-**用途**　立刻生效的开关（设置、画布工具栏的“只看有变化的段落”）。勾上后一起生效的用 Checkbox。
+**用途**　立刻生效的开关（设置、画布工具栏的“只看有变化的段落 / 行”）。勾上后一起生效的用 Checkbox。画布区块标题右侧的显示开关写法：Switch S + `fs-13` / 800 `text-2` 文字。
 **尺寸**　M 44×26（设置）· S 36×22（画布工具栏，点击区补到 24 以上）；圆钮 20 / 16，`on-solid`，`shade` 投影。
 **状态**　关（`swan` 底）· 开（`macaw` 底，圆钮右移）· 禁用（整体 40% 不透明）· 焦点。过渡 `dur-advance`。
 **可以**　开关旁边的文字写“开了会怎样”，不写“开 / 关”。
@@ -80,26 +80,61 @@
 
 ### Select 下拉选择 / SelectOption 选项
 
-**用途**　4 个以上选项，或选项文字较长。展开是无标题 Popover，上下各留 `space-2`。
+**用途**　4 个以上选项，或选项文字较长（往来稿「换个比较」、图像缩放、OCR 识别语言、比较设置灵敏度）。展开是无标题 Popover，在触发器下方 `space-2`，宽 = 触发器宽、最少 160，放不下翻到上方；上下各留 `space-2`。
 **尺寸**　M `control-m`（弹窗、设置，字 `fs-15` / 700）· S `control-s`（工具栏、弹出层，字 `fs-13` / 800）；左右 `space-3`；圆角 `radius-m`；边 2；箭头 16。选项行高 40，左右 `space-3`，选中打 16 的勾。
 **状态**　默认（`swan` 边）· 悬停（`hover` 底）· 展开（`macaw` 边、箭头朝上）· 禁用（`side` 底、`hare` 字）。选项：默认 · 悬停（`hover` 底）· 选中（`macaw-ink` 字 + 勾）。选项有 Text 和 Version（往来稿版本号 + 名称）两种。
+**键盘与读屏**　聚焦后空格 / 回车 / ↓ 打开，↑ ↓ 移动，回车选中，Esc 关闭并回到触发器，输入首字母跳到对应项；读屏是 combobox + listbox。
 **不可以**　不用系统原生下拉。
 **对照**　Figma `Select`、`SelectOption`；代码 `Select`（Form.tsx）、`.sel-t` / `.sel-opt`。核对：右内边距 Figma 12、代码 8 → **已改代码**。
 
 ### TextInput 输入框 / NumberInput / Textarea
 
-**用途**　单行文字、页码、多行粘贴。
+**用途**　单行文字（设置、导出、审阅人、审阅栏备注、模板名称）、页码范围、多行粘贴。
+**标签与说明**　标签在上方 `fs-13` / 800 `text-2`（间距 `space-2`）；说明在下方 `fs-12` / 400（间距 `space-1`）；右侧可放 KeyCap 或清除按钮。NumberInput 没有上下箭头，↑ ↓ 加减 1，超出范围变红并说明。
 **尺寸**　TextInput L `control-l`（左右 `space-4`）· M `control-m`（`space-3`，默认）· S `control-s`（`space-3`，字 `fs-13`）；圆角 `radius-m`；边 2；字 400。NumberInput 宽 72、居中、等宽数字。Textarea 最小高 160、上下 `space-3` 左右 `space-4`、可竖向拉伸。
 **状态**　默认（`swan` 边，占位 `hare`）· 悬停（`hare` 边）· 聚焦（`macaw` 边，不另加焦点框）· 出错（`cardinal` 边，下方 `fs-12` / 700 `cardinal-ink` 一行说明）· 禁用（`side` 底、`hare` 字）。
 **不可以**　不用系统原生 number 输入的上下箭头；出错只靠红边、不写原因。
 **对照**　Figma `TextInput`、`NumberInput`、`Textarea`；代码 `TextInput` / `NumberInput` / `Textarea`（Form.tsx）、`.tin`（`.l` `.s` `.num` `.area`）。核对：NumberInput 左右 Figma 12、代码 8 → **已改代码**；Textarea 最小高 Figma 画的是 120 的示例，按代码 160 写进规范（粘贴文字需要更大的框），Figma 示例改为 160。
+
+### NameField 文件名规则输入框（含 NameTag）
+**用途**　编辑审阅稿、定稿的文件名规则：文字和标签（日期、对方文件名、版本号、审阅人）混排在一个框里。只用在 设置 · 审阅稿与定稿。
+
+**尺寸**
+- 框：最小高 `control-l`（48），圆角 `radius-m`，左右 `space-3`，边 2；标签与文字间距 2；内容超长自动换行。
+- 标签 NameTag：高 28，圆角 `radius-s`，左 `space-3`、右 `space-1`；字 `fs-13` / 800；日期标签多一个 12 的下拉箭头；× 视觉 20、点击区补到 24。
+- 文字：`fs-15` / 400，宽度按实际字宽；空文字位 6，开头结尾 2。
+- 插入线：宽 2，高 = 文字行高 − 4，`macaw`。
+
+**变体**　NameTag：Plain（对方文件名、版本号、审阅人）· Date（点开选格式 `20261030` / `2026-10-30`）。
+
+**状态**
+- 框：默认（`swan` 边）· 聚焦（`macaw` 边，下方出现「插入」按钮行）· 日期展开（下方出现日期格式 Seg）· 空（灰字写出默认规则）· 拖动中（`macaw` 边，指针为抓手）。
+- 标签：默认（`macaw-tint` 底、`macaw-ink` 字）· 选中（加 2px `macaw` 描边）· 拖起（按住移动 4px 才拖起；跟手，`shade` 投影 + `macaw` 描边；原位置 35% 透明；落点只出现在两个标签之间或文字的字与字之间）。
+
+**可以**
+- 标签拖动换位置；「插入」按钮拖进框里；Alt+← / → 移动；Esc 取消拖动。
+- 删空等于用默认规则，旁边出现「恢复默认」（Plain S）。
+- 下方实时预览：TypeBadge + 生成的文件名。
+
+**不可以**
+- 不自动补分隔符；不把标签变成纯文字。
+- 标签只用 `macaw` 一族颜色，不随标签种类换色。
+
+**对照**
+- Figma：`NameField`（State 5 种）、`NameTag`（Kind Plain/Date × State Default/Selected/Dragging）。
+- 代码：`NameEditor`（components/NameEditor.tsx）一个组件包两者；`.name-box`、`.name-tag`、`.name-ins`、`.name-pre`、`.name-drop`。
+- 核对发现：
+  1. 标签左内边距：Figma 10 不在刻度 → **已改 Figma 为 12**（和代码一致）。
+  2. Figma 框高固定 48；代码是最小 48、内容多时换行长高。Figma 缺一个“换行”的示例。
+  3. Figma 没有 Date 的拖起态（只有 Plain）。
 
 ### Checkbox 复选框
 
 **用途**　勾上后一起生效的选项（导出选项、批量操作的确认）。
 **尺寸**　框 20、`radius-xs`、边 2；勾 14；文字在右 `space-3`、`fs-15` / 700；整行可点，点击区至少 24 高。
 **状态**　默认（`swan` 边）· 悬停（`hare` 边）· 选中（`macaw` 底 + `macaw-lip` 4 底边 + `on-solid` 勾）· 焦点（焦点框画在框上）· 禁用（`side` 底、`hare` 字、400）· 选中且禁用（`hare` 底）。
-**不可以**　立即生效的设置不用 Checkbox（用 Switch）。
+**读屏**　checkbox。
+**不可以**　立即生效的设置不用 Checkbox（用 Switch）；不用 `accent-color` 给系统控件染色。
 **对照**　Figma `Checkbox`（6 种状态）；代码 `Checkbox`（Form.tsx）、`.cbx`。核对：一致。
 
 ### Slider 滑块
@@ -107,6 +142,7 @@
 **用途**　连续值（图像「淡化」）。值写在旁边的文字里，不画气泡。
 **尺寸**　高 24；轨道 8、圆角 `radius-pill`，已填部分 `macaw`、其余 `swan`；滑块 24、`surface` 底、2 `swan` 边、3 `swan` 底影。
 **状态**　默认 · 拖动中（滑块 `macaw` 边）· 焦点 · 禁用（已填部分 `hare`）。
+**键盘与读屏**　← → 每次 5%，Home / End 到两端；读屏是 slider，`aria-valuetext` 写“淡化 50%”。
 **对照**　Figma `Slider`；代码 `Slider`（Form.tsx）、`.sld`。核对：拖动中的蓝边代码没有 → **已改代码**。（图像比较里的左右拉杆 `.slider-handle` 是另一个东西，归第 6 组。）
 
 ### OptionCard 单选卡片
@@ -264,7 +300,7 @@
 **行为**　从触发按钮下方弹出（空间不够时向上），`dur-pop`，96% → 100%；Esc 或点外部关闭，焦点回到触发按钮。
 **对照**　Figma `Popover`、`PopoverOption`；代码 `Popover`（Popover.tsx）、`.pop`、`.pop-h`、`.pop-b > .opt`。核对：一致。
 
-### MenuItem 菜单项（Menu）
+### MenuItem 菜单项
 
 **用途**　“…”菜单、文件片菜单里的一项。菜单是无标题的 Popover，上下各留 `space-2`。
 **尺寸**　高 `row-h`、`radius-m`、左右缩进 `space-2`、内边距 `space-3`、间距 `space-2`；`fs-15` / 700 `eel`，图标 20 `wolf`。

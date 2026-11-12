@@ -1,0 +1,7 @@
+{
+  "source": "Figma「DocDiff 设计规范」· 组件 Components 页（kHXnzV5grr4s1QDwEzY3jv）",
+  "updated": "2026-11-12",
+  "note": "改了组件页就重新导出这份清单；scripts/check-standard.mjs 用它核对规范第 5 章。",
+  "components": ["AuthorTag","Button","CareCard","ChangeMap","Checkbox","CommentCard","CommentMark","CommentPin","ConfirmDialog","CountPill","DemoDialog","DexCard","DiffBadge","DiffDot","DiffMark","DoneFinal","DoneStat","DraftChip","DropZone","EmptyCard","FileChip","FileChipMenu","FileRow","FilterChip","FindBar","IconButton","InfoTip","KeyCap","KeysModal","LoadingBar","MascotBubble","MascotPeek","MenuItem","Modal","ModalHeader","ModuleCard","MomentToast","NameField","NameTag","NavItem","Notice","NumberInput","OptionCard","PageRangeGate","Paper","Popover","PopoverOption","ProgressBar","RangeLine","RecentRow","ReviewBar","Row","SaveWarning","SectionHeader","Seg","Select","SelectOption","Slider","Switch","Tabs","TextInput","Textarea","Toolbar","TypeBadge","UndoToast","UnsavedTag","VersionPopover","VersionRow","illo/lib","illo/new","illo/tpl"],
+  "codeOnly": ["ReviewPeek","WaitMascot","Confetti","ScopeBody","CommentPop","CommentList","CommentHint"]
+}

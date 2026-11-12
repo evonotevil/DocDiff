@@ -399,8 +399,7 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 /* ---------- 首页 ---------- */
 .home { flex: 1; display: flex; flex-direction: column; height: 100%; }
 .home-top { height: var(--toolbar-h); flex: none; display: flex; align-items: center; padding: 0 var(--space-8); gap: var(--space-3); border-bottom: 2px solid var(--border); }
-/* 1.9.9：字标和下面内容（.home-inner 最宽 1080，左右 32）的左边缘对齐；窗口窄时 Mac 退到红绿灯右侧 */
-.home-top { padding-left: max(var(--space-8), calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 与 .home-inner 的最大宽度一致 */
+/* 2.0：只有 Mac 的字标和下面内容（最宽 1080，左右 32）左边对齐，为了离开红绿灯；Windows 贴左 32 */
 [data-platform='mac'] .home-top { padding-left: max(92px, calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 窗口按钮区 */
 [data-chrome='overlay'] .home-top { padding-right: 150px; } /* token-exempt: 窗口按钮区 */
 [data-chrome='system'] .home-top { padding-right: var(--space-8); }
@@ -815,9 +814,9 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 .redline .sec-head.has .sec-n { color: var(--doc-del-line); }
 .redline .sec-toggle:hover { background: color-mix(in srgb, var(--paper-muted) 12%, transparent); }
 
-.doc { font-family: "Times New Roman", "Songti SC", "SimSun", "宋体", "Noto Serif CJK SC", Georgia, serif; font-size: var(--fs-15); line-height: 1.6; color: var(--paper-text); font-weight: 400; }
+.doc { font-family: var(--font-doc); font-size: var(--fs-15); line-height: 1.6; color: var(--paper-text); font-weight: 400; }
 .doc .blk { margin: 0 0 var(--space-2); white-space: pre-wrap; word-break: break-word; }
-.doc .blk.h { font-family: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; font-weight: 700; margin-top: var(--space-3); color: var(--doc-heading); }
+.doc .blk.h { font-family: var(--font-ui); font-weight: 700; margin-top: var(--space-3); color: var(--doc-heading); }
 .doc .blk.h1 { font-size: 24px; } .doc .blk.h2 { font-size: 20px; } .doc .blk.h3 { font-size: 17px; } /* token-exempt: 文档排版（纸上的标题字号跟原文档走） */
 .doc .blk.h4, .doc .blk.h5, .doc .blk.h6 { font-size: var(--fs-15); }
 .doc .blk.li { display: flex; gap: var(--space-2); }
