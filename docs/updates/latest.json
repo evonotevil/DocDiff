@@ -1,11 +1,12 @@
 {
-  "version": "1.9.9",
-  "pubDate": "2026-11-12",
-  "notes": "· 首页和侧栏的 DocDiff 字标位置更整齐。\n· 示例合同可以体验批注、图片、移动和格式变化。\n· 设置里的文件名规则可以拖动标签。",
+  "version": "2.0.0",
+  "pubDate": "2026-12-01",
+  "notes": "· 往来稿记住每一版，并可从版本链进入修订审阅。\n· 审阅稿会按我方 / 对方自动设置修订作者和提示。\n· 条款号识别、整段改写和相邻差异合并更准确。\n· 修订审阅、筛选、变更地图和比较选项更顺手。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v1.9.9/DocDiff-1.9.9-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v1.9.9/DocDiff-1.9.9-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v1.9.9/DocDiff-Setup-1.9.9.exe",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v1.9.9"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-2.0.0-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-2.0.0-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-Setup-2.0.0.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-2.0.0-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.0"
   }
 }

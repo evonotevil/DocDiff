@@ -165,6 +165,7 @@
   const platformButtons = Array.from(document.querySelectorAll('[data-platform]'));
   const downloadLink = document.querySelector('#download-link');
   const downloadMeta = document.querySelector('#download-meta');
+  const downloadPortable = document.querySelector('#download-portable');
   const releasePageLink = document.querySelector('#release-page-link');
   const downloadChecksum = document.querySelector('#download-checksum');
   const selectedPlatform = () => platformButtons.find((button) => button.getAttribute('aria-pressed') === 'true')?.dataset.platform || 'macArm';
@@ -213,9 +214,16 @@
       return new URL(url).pathname.endsWith(`/${expectedFiles[platform]}`);
     });
     if (!downloadsAreValid || !isOfficialReleaseUrl(downloads.page, version, 'page')) return false;
+    const portableUrl = downloads['win-zip'];
+    const portableIsValid = isOfficialReleaseUrl(portableUrl, version)
+      && new URL(portableUrl).pathname.endsWith(`/DocDiff-${version}-win-x64.zip`);
     Object.assign(platforms.macArm, { href: urls.macArm, label: '下载 macOS 版', meta: `${version} · Apple 芯片 · macOS 11 及以上` });
     Object.assign(platforms.macIntel, { href: urls.macIntel, label: '下载 macOS 版', meta: `${version} · Intel 芯片 · macOS 11 及以上` });
     Object.assign(platforms.windows, { href: urls.windows, label: '下载 Windows 版', meta: `${version} · Windows 10 / 11 · 64 位` });
+    if (downloadPortable && portableIsValid) {
+      downloadPortable.href = portableUrl;
+      downloadPortable.textContent = 'Windows 免安装版 ↓';
+    }
     if (releasePageLink) releasePageLink.href = downloads.page;
     if (downloadChecksum) downloadChecksum.href = `https://github.com/evonotevil/DocDiff/releases/download/v${version}/SHA256SUMS.txt`;
     renderPlatform(selectedPlatform());
@@ -224,6 +232,7 @@
 
   renderPlatform(selectedPlatform());
   if (releasePageLink) releasePageLink.href = latestReleasePage;
+  if (downloadPortable) downloadPortable.href = latestReleasePage;
   if (downloadChecksum) downloadChecksum.href = latestChecksum;
   if (location.protocol !== 'file:') {
     const scriptUrl = document.currentScript?.src || location.href;
