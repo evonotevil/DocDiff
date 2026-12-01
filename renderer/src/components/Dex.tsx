@@ -1,3 +1,4 @@
+import { Fold } from './Fold';
 import React, { useEffect, useState } from 'react';
 import { t } from '../lib/i18n';
 import { ACTIONS } from '../lib/mascot/actions';
@@ -50,7 +51,7 @@ export function Dex() {
       <button type="button" className="dex-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>{t('对对图鉴')}</span><span className="dex-n">{n()} / {total()}</span>{n() >= total() && <span className="dex-badge">{t('★ 全部集齐')}</span>}<span className="grow" /><span className="dex-chev" aria-hidden>{open ? '−' : '+'}</span>
       </button>
-      {open && (
+      <Fold open={open}>
         <div className="dex-body">
           <div className="dex-tabs" role="tablist">
             {([['all', t('全部'), ''], ['act', t('动作'), 'act'], ['hol', t('节日'), 'hol'], ['egg', t('彩蛋'), 'egg']] as const).map(([k, label, g]) => (
@@ -72,7 +73,7 @@ export function Dex() {
             })}
           </ul>
         </div>
-      )}
+      </Fold>
     </div>
   );
 }

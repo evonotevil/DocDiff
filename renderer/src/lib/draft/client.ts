@@ -131,7 +131,7 @@ const sep = (p: string) => (p.includes('\\') && !p.includes('/') ? '\\' : '/');
 export const dirOf = (p: string) => p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')));
 export const baseOf = (p: string) => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
 /** 文件名去掉扩展名，以及 DocDiff 自己加的后缀（避免“-定稿-定稿”“-我方意见-我方意见”） */
-export const cleanStem = (p: string) => baseOf(p).replace(/\.(docx|pdf|txt|md)$/i, '').replace(/( \(\d+\))+$/, '').replace(/(-(我方意见|定稿|our comments|final))+$/i, '') || baseOf(p);
+export const cleanStem = (p: string) => baseOf(p).replace(/\.(docx|pdf|txt|md)$/i, '').replace(/( \(\d+\))+$/, '').replace(/(-(我方意见|审阅稿|定稿|our comments|redline|final))+$/i, '') || baseOf(p);
 const stem = cleanStem;
 const clean = (s: string) => s.replace(/[\\/:*?"<>|]/g, '_').trim() || 'DocDiff';
 /** 文件名里可用的标签（beta.3）：{name} 对方文件名、{date} 日期（{date:YYYY-MM-DD} 带横线）、{ver} 版本号、{who} 审阅人 */

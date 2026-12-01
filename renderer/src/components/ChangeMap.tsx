@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Change } from '../lib/engine';
 import { t } from '../lib/i18n';
+import { KIND_LABEL } from './ChangeList';
 
 const DENSE = 200;   // 超过这么多处差异，改画密度条
 const BUCKETS = 120;
@@ -152,12 +153,19 @@ export function ChangeMap({ changes, filter = [], selCid, onSel, dep, bottom = 6
     const sc = scroller();
     if (!sc) return;
     if (e.key === 'ArrowDown') sc.scrollTop += 60; else if (e.key === 'ArrowUp') sc.scrollTop -= 60;
+    // 2.0.0 设计评审 Y1：← → 逐处移动（不只靠颜色认，读屏会念出「第 N 处 · 类型」）
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && changes.length) {
+      const i = changes.findIndex((c) => c.id === selCid);
+      const n = e.key === 'ArrowRight' ? (i < 0 ? 0 : Math.min(changes.length - 1, i + 1)) : (i < 0 ? 0 : Math.max(0, i - 1));
+      onSel(changes[n].id);
+    }
     else if (e.key === 'PageDown') sc.scrollTop += sc.clientHeight * 0.9; else if (e.key === 'PageUp') sc.scrollTop -= sc.clientHeight * 0.9;
     else return;
     e.preventDefault();
   };
 
   if (!changes.length) return null;
+  const tipOf = (id: number) => { const i = changes.findIndex((c) => c.id === id); const c = changes[i]; return c ? t('第 {i} 处 · {k}', { i: i + 1, k: KIND_LABEL[c.kind] }) : ''; };
   const dense = ticks.length > DENSE;
   let buckets: { kind: string; n: number }[] = [];
   if (dense) {
@@ -177,11 +185,11 @@ export function ChangeMap({ changes, filter = [], selCid, onSel, dep, bottom = 6
   const level = (n: number) => (n / maxN > 0.66 ? 1 : n / maxN > 0.33 ? 0.7 : 0.4);
   return (
     <div className={`changemap ${dense ? 'dense' : ''}`} ref={ref} style={{ bottom }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-      role="scrollbar" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.top)} tabIndex={0} onKeyDown={onKey}
-      title={t('差异地图：拖动滚动，点击跳到附近的差异')} aria-label={t('差异地图')}>
+      role="scrollbar" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.top)} aria-valuetext={selCid != null ? tipOf(selCid) : undefined} tabIndex={0} onKeyDown={onKey}
+      title={t('差异地图：拖动滚动，点击跳到附近的差异；← → 逐处移动')} aria-label={t('差异地图')}>
       {dense
         ? buckets.map((b, i) => b.n > 0 && <div key={i} className={`cm-tick k-${b.kind}`} style={{ top: `${(i / BUCKETS) * 100}%`, height: `${100 / BUCKETS}%`, opacity: level(b.n) }} />)
-        : ticks.map((tk) => <div key={tk.id} data-tick={tk.id} className={`cm-tick k-${tk.kind} ${tk.id === selCid ? 'on' : ''} ${pass(tk.kind) ? '' : 'dim'}`} style={{ top: `${tk.top}%`, height: `max(3px, ${tk.h}%)` }} />)}
+        : ticks.map((tk) => <div key={tk.id} data-tick={tk.id} className={`cm-tick k-${tk.kind} ${tk.id === selCid ? 'on' : ''} ${pass(tk.kind) ? '' : 'dim'}`} style={{ top: `${tk.top}%`, height: `max(3px, ${tk.h}%)` }} title={tipOf(tk.id)} />)}
       <div className="cm-view" style={{ top: `${view.top}%`, height: `${Math.max(3, view.h)}%` }} />
     </div>
   );

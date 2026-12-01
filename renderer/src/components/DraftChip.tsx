@@ -27,7 +27,9 @@ export const REASON: Record<Reason, string> = {
 };
 const hm = (ms?: number) => { if (!ms) return ''; const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-export function DraftChip({ state, sync, bPath, narrow, decided, pending, held = 0, finalPattern, onJump, flash, finalReq = 0, hideTip, origLabel, onFinal, cmGone }: {
+export function DraftChip({ bOurs = false, state, sync, bPath, narrow, decided, pending, held = 0, finalPattern, onJump, flash, finalReq = 0, hideTip, origLabel, onFinal, cmGone }: {
+  /** 2.0.0 QA I3：右侧版本是我方的（文案跟着右侧所属方走） */
+  bOurs?: boolean;
   /** 1.9.5：定稿会去掉的批注（对方 / 我方），生成前写明 */
   cmGone?: { theirs: number; ours: number };
   /** pending 里有几处是“待议”（已写成批注、等对方回复） */
@@ -61,7 +63,7 @@ export function DraftChip({ state, sync, bPath, narrow, decided, pending, held =
   if (state.s === 'none') return (
     <>
       <button type="button" className="btn blue tb-start" onClick={() => sync.start(t('选择放审阅稿的文件夹'))}
-        title={t('在对方文件旁边生成一份 Word 审阅稿，把你的决定写成修订和批注；之后自动同步')} aria-label={t('生成审阅稿')}>
+        title={t(bOurs ? '在我方文件旁边生成一份 Word 审阅稿，把你的决定写成修订和批注；之后自动同步' : '在对方文件旁边生成一份 Word 审阅稿，把你的决定写成修订和批注；之后自动同步')} aria-label={t('生成审阅稿')}>
         <I.IconPlusDoc /><span className="lbl">{t('生成审阅稿')}</span>
       </button>
       {finalDlg}
@@ -94,7 +96,7 @@ export function DraftChip({ state, sync, bPath, narrow, decided, pending, held =
           <div className="tip-t">{t('审阅稿已生成')}</div>
           <div className="file-row"><TypeTag type="docx" /><MidName name={name} /></div>
           <p>{decided ? t('已经做的 {n} 个决定都写进去了；之后每个决定约 0.3 秒内自动写入。', { n: decided }) : t('之后每个决定约 0.3 秒内自动写入。')}</p>
-          <p>{t('对方原文件不动；要发给对方的就是这份。')}</p>
+          <p>{bOurs ? t('我方原文件不动；要发出去的就是这份。') : t('对方原文件不动；要发给对方的就是这份。')}</p>
           <div className="acts"><button type="button" className="btn sm" onClick={() => { closeTip(); api.reveal?.(state.path); }}>{t('在文件夹中显示')}</button><button type="button" className="btn sm primary" onClick={closeTip}>{t('知道了')}</button></div>
         </div>
       </Popover>
@@ -105,22 +107,22 @@ export function DraftChip({ state, sync, bPath, narrow, decided, pending, held =
               <TypeTag type="docx" /><MidName name={name} title={false} />
             </button>
           )}
-          <p className="cap">{sameDir ? t('和对方文件在同一个文件夹 · 对方原文件不动') : state.path ? t('在 {d}', { d: dirOf(state.path) }) : ''}</p>
+          <p className="cap">{sameDir ? (bOurs ? t('和我方文件在同一个文件夹 · 我方原文件不动') : t('和对方文件在同一个文件夹 · 对方原文件不动')) : state.path ? t('在 {d}', { d: dirOf(state.path) }) : ''}</p>
           {state.s === 'saved' && <p className="cap strong">{t('已写入 {n} 处决定 · {t} 保存', { n: decided, t: hm(state.at) })}</p>}
           {state.s === 'saving' && <p className="cap strong">{state.recovering ? t('上次离开时有 {n} 个决定没写进去，正在补写…', { n: state.behind || 1 }) : t('正在写入…')}</p>}
           {!!state.behind && state.s !== 'saving' && state.s !== 'saved' && <p className="cap strong">{t('还有 {n} 个决定没写进这份审阅稿', { n: state.behind })}</p>}
-          {state.s === 'saved' && state.prior > 0 && <p className="cap">{t('对方文件里原有的 {n} 处修订已按“接受”处理。', { n: state.prior })}</p>}
+          {state.s === 'saved' && state.prior > 0 && <p className="cap">{t(bOurs ? '我方文件里原有的 {n} 处修订已按“接受”处理。' : '对方文件里原有的 {n} 处修订已按“接受”处理。', { n: state.prior })}</p>}
           {state.s === 'saved' && state.wordOpen && !un.length && <Notice tone="info" title={t('Word 正在打开这份审阅稿')}>{t('所有决定都已写进去。之后再做决定，要先在 Word 里关掉它，DocDiff 才能接着写。')}</Notice>}
           {state.s === 'locked' && <Notice tone="warn" title={t('Word 正在打开这份审阅稿')}>{t('决定先记在 DocDiff 里，关掉 Word 后自动补写，不会丢。')}</Notice>}
           {state.s === 'modified' && <Notice tone="err" title={t('审阅稿在 DocDiff 之外被改过')}>{t('为了不覆盖那些修改，已暂停写入。你的决定都还在。')}</Notice>}
           {state.s === 'gone' && <Notice tone="err" title={t('审阅稿被移走或删除了')}>{t('你的决定都还在，可以重新生成一份。')}</Notice>}
           {state.s === 'nowrite' && (sync.ctx.noDir
-            ? <Notice tone="warn" title={t('对方的原文件找不到了')}>{t('它可能被挪走或改了名。选一个文件夹放审阅稿，之后都写到那里。')}</Notice>
-            : <Notice tone="err" title={t('对方文件所在的文件夹写不进去')}>{t('选一个文件夹放审阅稿，之后都写到那里。')}</Notice>)}
+            ? <Notice tone="warn" title={t(bOurs ? '我方的原文件找不到了' : '对方的原文件找不到了')}>{t('它可能被挪走或改了名。选一个文件夹放审阅稿，之后都写到那里。')}</Notice>
+            : <Notice tone="err" title={t(bOurs ? '我方文件所在的文件夹写不进去' : '对方文件所在的文件夹写不进去')}>{t('选一个文件夹放审阅稿，之后都写到那里。')}</Notice>)}
           {state.s === 'error' && <Notice tone="err" title={t('没能保存审阅稿')}>{/verify failed|split changed/.test(state.error || '') ? t('这份文件的结构比较特殊，审阅稿没写进去。结论都保存在 DocDiff 里。') : state.error}</Notice>}
           {un.length > 0 && (
             <div className="draft-un">
-              <Notice tone="warn" title={t('有 {n} 处没写进去', { n: un.length })}>{t('这些结论仍保存在 DocDiff 里，审阅稿里保持对方的写法。')}</Notice>
+              <Notice tone="warn" title={t('有 {n} 处没写进去', { n: un.length })}>{bOurs ? t('这些结论仍保存在 DocDiff 里，审阅稿里保持我方的写法。') : t('这些结论仍保存在 DocDiff 里，审阅稿里保持对方的写法。')}</Notice>
               <ul>
                 {un.slice(0, 50).map((u) => (
                   <li key={u.cid}><button type="button" className="menu-item" onClick={() => { setOpen(false); onJump(u.cid); }}>
@@ -130,7 +132,8 @@ export function DraftChip({ state, sync, bPath, narrow, decided, pending, held =
               </ul>
             </div>
           )}
-          <p className="cap">{t('接受 → 落定；拒绝 → 以你的名义改回；未决定 / 待议 → 保留为对方的修订；待议和备注 → 批注')}</p>
+          <p className="cap">{bOurs ? t('接受 → 落定；拒绝 → 以你的名义改回；未决定 / 待议 → 保留为我方的修订；待议和备注 → 批注') : t('接受 → 落定；拒绝 → 以你的名义改回；未决定 / 待议 → 保留为对方的修订；待议和备注 → 批注')}</p>
+          {state.path && <p className="cap">{t('改我方 / 对方后，已有审阅稿里的修订作者会跟着更新，文件名和位置不变；之后新建的审阅稿才用新的文件名。')}</p>}
           <div className="acts">
             {state.s === 'modified' && <><button type="button" className="btn sm" onClick={() => { setOpen(false); sync.saveAsNew(); }}>{t('另存为新审阅稿')}</button><button type="button" className="btn sm" onClick={() => api.openExternalFile?.(state.path)}>{t('用 Word 打开')}</button></>}
             {state.s === 'gone' && <button type="button" className="btn sm" onClick={() => { setOpen(false); sync.saveAsNew(); }}>{t('重新生成')}</button>}

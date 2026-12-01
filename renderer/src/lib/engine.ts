@@ -25,10 +25,10 @@ export type BlockDesc =
   | { k: 'kind'; a: string; b: string }
   | { k: 'align'; a: string; b: string };
 /** 变更条目的附注描述 */
-export type NoteDesc = BlockDesc | { k: 'move'; n: number } | { k: 'fmt'; sig: FmtSig };
+export type NoteDesc = BlockDesc | { k: 'move'; n: number } | { k: 'fmt'; sig: FmtSig } | { k: 'rewrite' };
 export interface MTok { op: 0 | -1 | 1; a?: Tok; b?: Tok; cid?: number; fmt?: FmtSig; move?: boolean }
 export type RowKind = 'equal' | 'modified' | 'removed' | 'added' | 'format' | 'moved-from' | 'moved-to';
-export interface Row { sec?: Sec; kind: RowKind; ai?: number; bi?: number; aList?: number[]; bList?: number[]; merged: MTok[]; cids: number[]; moveRow?: number; blockDesc?: BlockDesc; blockCid?: number }
+export interface Row { sec?: Sec; kind: RowKind; rewrite?: boolean; ai?: number; bi?: number; aList?: number[]; bList?: number[]; merged: MTok[]; cids: number[]; moveRow?: number; blockDesc?: BlockDesc; blockCid?: number }
 export type ChangeKind = 'del' | 'ins' | 'mod' | 'fmt' | 'move';
 export interface Change { sec?: Sec; id: number; kind: ChangeKind; row: number; before: string; after: string; desc?: NoteDesc; row2?: number }
 export interface Degraded { pairFallback: boolean; mergeOff: boolean; maxRegion: number }
@@ -102,6 +102,38 @@ function similarity(a: Tok[], b: Tok[]): number {
   return (2 * common) / (na + nb);
 }
 
+
+// ---------- 2.0 I1：同一条款改写很大时也配成一处修改 ----------
+const CLAUSE_RE = /^\s*(第[一二三四五六七八九十百千零〇两\d]+[条章节款项]|\(?[（(]?[a-zA-Z一二三四五六七八九十][)）]|\d+(?:\.\d+)+\.?|\d+[.、．)）](?!\d)|[ivxlcdm]{1,5}[.)）](?=\s))/i;
+/** 段首的条款号（1.1、第三条、(a)、10. 等；Word 自动编号取列表符号），归一化后返回；没有返回 '' */
+export function clauseNo(b: Block | undefined, toks: Tok[]): string {
+  // 2.0 QA：Word 自动编号（a. / A. / i. / 1.1 …）直接用解析出的编号，不靠正文正则
+  // 2.0.0 QA 复测：和正文里手写的编号走同一套归一（保留多级编号的层级点：1.11 ≠ 11.1；自动 1.11 = 手写 1.11）
+  if (b?.marker && b.list === 'ol') { const k = normNo(b.marker); if (k) return k; }
+  const raw = (b?.marker && b.list === 'ol' ? b.marker + ' ' : '') + toks.slice(0, 24).map((t) => t.t).join('');
+  const m = raw.match(CLAUSE_RE);
+  if (!m) return '';
+  return normNo(m[1]);
+}
+const normNo = (x: string) => x.replace(/[（(）)\s．.、]/g, (c) => (c === '．' || c === '.' ? '.' : '')).replace(/^\.+|\.+$/g, '').toLowerCase();
+const wordCount = (t: Tok[]) => t.reduce((n, x) => n + (x.ws || x.sep ? 0 : 1), 0);
+/**
+ * 一段对一段的配对分数（< 0 表示不配）：
+ * 条款号相同 → 一定配（不看相似度）；否则相似度 ≥ 0.3，或较短一段 ≥ 60% 落在较长一段里且至少 8 个词。
+ */
+function pairScore(ta: Tok[], tb: Tok[], ca: string, cb: string): number {
+  const s = similarity(ta, tb);
+  if (ca && ca === cb) return Math.max(s, 0.3) + 0.5;
+  // 只是大小写 / 空白 / 全半角不同的同一段，仍然配对
+  const fold = (t: Tok[]) => t.filter((x) => !x.ws && !x.sep).map((x) => x.t.toLowerCase()).join('');
+  if (fold(ta) && fold(ta) === fold(tb)) return 1;
+  if (s >= 0.3) return s;
+  const na = wordCount(ta), nb = wordCount(tb);
+  const [sh, lo, ns] = na <= nb ? [ta, tb, na] : [tb, ta, nb];
+  if (ns >= 8 && containment(sh, lo) >= 0.6) return 0.3;
+  return -1;
+}
+
 const kindId = (b: Block) => (b.kind === 'h' ? `h${b.level ?? 1}` : b.kind);
 
 export function styleDiffSig(a: Run, b: Run): FmtSig {
@@ -158,7 +190,8 @@ function semanticCleanup(ms: MTok[]) {
         const hasWs = eq.some((m) => m.a!.ws);
         let l = i - 1, lenL = 0; while (l >= 0 && ms[l].op !== 0) { lenL += [...((ms[l].a || ms[l].b)!.t)].length; l--; }
         let r = j, lenR = 0; while (r < ms.length && ms[r].op !== 0) { lenR += [...((ms[r].a || ms[r].b)!.t)].length; r++; }
-        if (!hasWs && eqLen > 0 && eqLen <= 2 && eqLen <= Math.max(lenL, lenR) && !eq.some((m) => m.a!.sep)) {
+        const allCjk = eq.every((m) => new RegExp(`^${CJK_CHAR}+$`, 'u').test(m.a!.t) && !/[\u3000-\u303f\uff00-\uffef]/.test(m.a!.t));
+        if (!hasWs && allCjk && eqLen > 0 && eqLen <= 2 && eqLen <= Math.max(lenL, lenR) && !eq.some((m) => m.a!.sep)) {
           const dels = eq.map((m) => ({ op: -1 as const, a: m.a }));
           const ins = eq.map((m) => ({ op: 1 as const, b: m.b }));
           // 放到右侧差异段的删除部分之前，保持 “删在前、增在后”
@@ -204,18 +237,20 @@ interface Group { a: number[]; b: number[] }
  * 在一组连续的删除块与新增块之间做保序配对（序列比对 DP）。
  * 除了一段对一段，还允许“一段 ↔ 连续 2~4 段”（段落被拆分或合并，PDF 与 Word 互比时很常见）。
  */
-function pairBlocks(R: number[], Aa: number[], tokA: Tok[][], tokB: Tok[][], merge: boolean, diag?: Degraded): Group[] {
+function pairBlocks(R: number[], Aa: number[], tokA: Tok[][], tokB: Tok[][], merge: boolean, diag?: Degraded, clA?: string[], clB?: string[]): Group[] {
+  const cA = (i: number) => clA?.[i] || '', cB = (i: number) => clB?.[i] || '';
   const n = R.length, m = Aa.length;
   const res: Group[] = [];
   if (diag && n * m > diag.maxRegion) diag.maxRegion = n * m;
   // 一段换一段：无条件配对，哪怕相似度很低。整段重写、整段改大小写都该左右对照着看，
   // 而不是拆成"整段删除 + 整段新增"两行。
-  if (n === 1 && m === 1) return [{ a: [R[0]], b: [Aa[0]] }];
+  // 2.0 I1（QA）：一删一增也要满足配对条件（同条款号 / 相似度 / 包含度），无号且无关的两段按一删一增显示
+  if (n === 1 && m === 1) return pairScore(tokA[R[0]], tokB[Aa[0]], cA(R[0]), cB(Aa[0])) >= 0 ? [{ a: [R[0]], b: [Aa[0]] }] : [{ a: [R[0]], b: [] }, { a: [], b: [Aa[0]] }];
   if (n * m > 40000) {
     if (diag) diag.pairFallback = true;
     for (let i = 0; i < Math.max(n, m); i++) {
       const a = R[i], b = Aa[i];
-      if (a !== undefined && b !== undefined && similarity(tokA[a], tokB[b]) >= 0.3) res.push({ a: [a], b: [b] });
+      if (a !== undefined && b !== undefined && pairScore(tokA[a], tokB[b], cA(a), cB(b)) >= 0) res.push({ a: [a], b: [b] });
       else { if (a !== undefined) res.push({ a: [a], b: [] }); if (b !== undefined) res.push({ a: [], b: [b] }); }
     }
     return res;
@@ -243,8 +278,8 @@ function pairBlocks(R: number[], Aa: number[], tokA: Tok[][], tokB: Tok[][], mer
     if (i > 0 && S[i - 1][j] > best) { best = S[i - 1][j]; choice = [1, 0]; }
     if (j > 0 && S[i][j - 1] > best) { best = S[i][j - 1]; choice = [0, 1]; }
     if (i > 0 && j > 0) {
-      const s = sim(i - 1, 1, j - 1, 1);
-      if (s >= 0.3 && S[i - 1][j - 1] + s > best) { best = S[i - 1][j - 1] + s; choice = [1, 1]; }
+      const s = pairScore(tokA[R[i - 1]], tokB[Aa[j - 1]], cA(R[i - 1]), cB(Aa[j - 1]));
+      if (s >= 0 && S[i - 1][j - 1] + s > best) { best = S[i - 1][j - 1] + s; choice = [1, 1]; }
       if (allowMerge) {
         for (let k = 2; k <= K; k++) {
           if (j - k >= 0) { // 左 1 段 ↔ 右 k 段
@@ -299,17 +334,27 @@ export function diffDocs(blocksA: Block[], blocksB: Block[], o: DiffOptions): Di
   const keyA = idxA.map((i) => blockKey(tokA[i], blocksA[i], o));
   const keyB = idxB.map((i) => blockKey(tokB[i], blocksB[i], o));
   const parts = diffArrays(keyA, keyB);
+  const clA = blocksA.map((b, i) => (b.kind === 'tr' ? '' : clauseNo(b, tokA[i])));
+  const clB = blocksB.map((b, i) => (b.kind === 'tr' ? '' : clauseNo(b, tokB[i])));
 
   const rows: Row[] = [];
   let pa = 0, pb = 0;
   let pendR: number[] = [], pendA: number[] = [];
   const flush = () => {
     if (!pendR.length && !pendA.length) return;
-    for (const g of pairBlocks(pendR, pendA, tokA, tokB, !!o.mergeParas, diag)) {
+    for (const g of pairBlocks(pendR, pendA, tokA, tokB, !!o.mergeParas, diag, clA, clB)) {
       if (g.a.length && g.b.length) {
-        const merged = tokDiff(joinToks(g.a, tokA), joinToks(g.b, tokB), o);
+        const ja = joinToks(g.a, tokA), jb = joinToks(g.b, tokB);
+        let merged = tokDiff(ja, jb, o);
+        // 2.0 I1：相同部分不到 2 成时不逐字穿插——左侧整段删除、右侧整段新增，算一处「整段改写」
+        const na = wordCount(ja), nb = wordCount(jb);
+        // 相同部分按较长一段算（一句扩写成长段时，相同的字被稀释，逐字穿插只剩满屏碎片）
+        const sameNo = g.a.length === 1 && g.b.length === 1 && !!clA[g.a[0]] && clA[g.a[0]] === clB[g.b[0]];
+        const rewrite = g.a.length === 1 && g.b.length === 1 && na > 0 && nb > 0 && (sameNo || Math.max(na, nb) >= 8) && merged.filter((m) => m.op === 0 && !m.a?.ws && !m.a?.sep).length / Math.max(na, nb) < 0.2;
+        if (rewrite) merged = [...ja.map((t) => ({ op: -1 as const, a: t })), ...jb.map((t) => ({ op: 1 as const, b: t }))];
         fmtEqual(merged, o);
         const row: Row = { kind: 'modified', ai: g.a[0], bi: g.b[0], merged, cids: [] };
+        if (rewrite) row.rewrite = true;
         if (g.a.length > 1) row.aList = g.a;
         if (g.b.length > 1) row.bList = g.b;
         if ((g.a.length > 1 || g.b.length > 1) && o.formatting) row.blockDesc = { k: g.a.length > 1 ? 'merge' : 'split', a: g.a.length, b: g.b.length };
@@ -392,6 +437,11 @@ export function diffDocs(blocksA: Block[], blocksB: Block[], o: DiffOptions): Di
       const id = add({ kind: 'fmt', row: ri, before: txt(r.merged, 'a').slice(0, 80), after: '', desc: r.blockDesc });
       r.blockCid = id; r.cids.push(id);
     }
+    if (r.rewrite) {
+      const id = add({ kind: 'mod', row: ri, before: txt(r.merged.filter((m) => m.op === -1), 'a'), after: txt(r.merged.filter((m) => m.op === 1), 'b'), desc: { k: 'rewrite' } });
+      r.merged.forEach((m) => (m.cid = id)); r.cids.push(id);
+      return;
+    }
     // modified / format：把相邻的非相等 token 聚成一处变更（中间只隔空白也算同一处）
     const ms = r.merged;
     let i = 0;
@@ -400,7 +450,18 @@ export function diffDocs(blocksA: Block[], blocksB: Block[], o: DiffOptions): Di
       if (isDiff(ms[i])) {
         let j = i;
         let last = i;
-        while (j < ms.length && (isDiff(ms[j]) || (ms[j].op === 0 && (ms[j].a?.ws || ms[j].b?.ws) && j + 1 < ms.length && isDiff(ms[j + 1])))) { if (isDiff(ms[j])) last = j; j++; }
+        // 2.0 F1：只隔空白（相同的空格，或被忽略的空白增删）的相邻差异合成一处；
+        // 被忽略的空白增删只连接同类差异（都是新增 / 都是删除），「与 Q4 规划」算一处
+        const isGap = (m: MTok) => (m.op === 0 && !!(m.a?.ws || m.b?.ws)) || (m.op !== 0 && !!(m as any).wsOnly && !m.a?.psep && !m.b?.psep);
+        while (j < ms.length) {
+          if (isDiff(ms[j])) { last = j; j++; continue; }
+          let k = j; while (k < ms.length && isGap(ms[k])) k++;
+          if (k === j || k >= ms.length || !isDiff(ms[k])) break;
+          // 2.0 F1（QA）：只隔空白时只合并同类差异（新增 + 新增、删除 + 删除、修改 + 修改）
+          const kindAt = (from: number, step: number) => { let d = false, i2 = false; for (let q = from; q >= 0 && q < ms.length && (isDiff(ms[q]) || isGap(ms[q])); q += step) { if (!isDiff(ms[q])) break; if (ms[q].op === -1) d = true; else i2 = true; } return d && i2 ? 0 : d ? -1 : 1; };
+          if (kindAt(last, -1) !== kindAt(k, 1)) break;
+          j = k;
+        }
         const seg = ms.slice(i, last + 1);
         const hasDel = seg.some((m) => m.op === -1), hasIns = seg.some((m) => m.op === 1);
         const id = add({ kind: hasDel && hasIns ? 'mod' : hasDel ? 'del' : 'ins', row: ri, before: txt(seg.filter((m) => m.op !== 1), 'a'), after: txt(seg.filter((m) => m.op !== -1), 'b') });

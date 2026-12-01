@@ -71,6 +71,7 @@ export function noteText(c?: Pick<Change, 'desc'> | null): string {
   if (!d) return '';
   if (d.k === 'move') return t('移动到第 {n} 段附近', { n: d.n });
   if (d.k === 'fmt') return fmtText(d.sig);
+  if (d.k === 'rewrite') return t('整段改写');
   return blockNoteText(d);
 }
 

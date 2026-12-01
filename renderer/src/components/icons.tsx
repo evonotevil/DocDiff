@@ -75,6 +75,7 @@ export const DocGeneric = ({ size = 56 }: { size?: number }) => (
 );
 export const IconPaste = () => <S d={<><rect x="3.5" y="2.8" width="9" height="11.4" rx="1.6" /><path d="M6 2.8h4v2H6z M6 8h4 M6 10.5h3" /></>} />;
 export const IconCopy = () => <S d={<><rect x="5" y="5" width="8.5" height="9" rx="1.6" /><path d="M3 11V3.5c0-.8.7-1.5 1.5-1.5H10" /></>} />;
+export const IconSliders = () => <S d={<><path d="M2.5 5h11M2.5 11h11" /><circle cx="10.5" cy="5" r="1.8" fill="var(--surface)" /><circle cx="5.5" cy="11" r="1.8" fill="var(--surface)" /></>} />;
 export const IconGear = () => <S d={<><path d="M6.6 1.9h2.8l.35 1.72 1.25.72 1.64-.6 1.4 2.42-1.3 1.13v1.44l1.3 1.13-1.4 2.42-1.64-.6-1.25.72-.35 1.72H6.6l-.35-1.72-1.25-.72-1.64.6-1.4-2.42 1.3-1.13V7.28l-1.3-1.13 1.4-2.42 1.64.6 1.25-.72z" /><circle cx="8" cy="8" r="2.3" /></>} />;
 export const IconClock = () => <S d={<><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>} />;
 export const IconRefresh = () => <S d={<><path d="M13 8a5 5 0 1 1-1.5-3.5" /><path d="M13 2.5v3h-3" /></>} />;
@@ -148,3 +149,10 @@ export const GlyphOcr = G(<><path d="M2.5 5.5v-1a2 2 0 0 1 2-2h1M10.5 2.5h1a2 2 
 export const GlyphDetails = G(<><circle cx="8" cy="8" r="5.5" /><path d="M8 7.5v3.5M8 5h.01" /></>);
 /** 1.9.5：批注（纸边批注标、检查器、审阅栏提示） */
 export const IconComment = ({ size }: { size?: number }) => <S size={size} d={<><path d="M2.5 3.6c0-.6.5-1.1 1.1-1.1h8.8c.6 0 1.1.5 1.1 1.1v6.3c0 .6-.5 1.1-1.1 1.1H7.2l-3 2.4V11h-.6c-.6 0-1.1-.5-1.1-1.1Z" /><path d="M5.3 5.9h5.4M5.3 8.2h3.3" /></>} />;
+/** 2.0 F14：审阅稿与定稿 */
+export const IconFileCheck = () => <S d={<><path d="M9.5 1.8H4.6c-.9 0-1.6.7-1.6 1.6v9.2c0 .9.7 1.6 1.6 1.6h6.8c.9 0 1.6-.7 1.6-1.6V5.3z" /><path d="M9.5 1.8v3.5H13" /><path d="M5.6 9.4l1.6 1.6 3.2-3.2" /></>} />;
+/** 2.0 F14：存储 */
+export const IconStorage = () => <S d={<><ellipse cx="8" cy="3.8" rx="5.2" ry="2" /><path d="M2.8 3.8v8.4c0 1.1 2.3 2 5.2 2s5.2-.9 5.2-2V3.8" /><path d="M2.8 8c0 1.1 2.3 2 5.2 2s5.2-.9 5.2-2" /></>} />;
+/** 2.0 I2：收起 / 展开审阅栏 */
+export const IconCollapse = () => <S d={<path d="M4 6.5l4 4 4-4" />} />;
+export const IconExpand = () => <S d={<path d="M4 9.5l4-4 4 4" />} />;

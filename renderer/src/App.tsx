@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DocModel, FileInfo } from './lib/model';
 import { compareBlocks, docPlainText, fmtBytes } from './lib/model';
@@ -42,6 +43,7 @@ import { noteText, riskTag } from './lib/describe';
 import { useDiff } from './lib/useDiff';
 import { useDrop } from './lib/drop';
 import { buildPlan } from './lib/draft/plan';
+import { pairName } from './lib/pairName';
 import { DraftSync, cleanStem, type DraftState, type DraftBehind, flushDrafts, onDraftBackground, pendingDrafts, mutePending } from './lib/draft/client';
 import { DraftChip, REASON } from './components/DraftChip';
 import { DemoDialog, type DemoKind } from './components/Demo';
@@ -50,7 +52,7 @@ import { TemplatesCard, TemplateCompareDialog, MatchNotice, RecentRow, EmptyCard
 import { ThreadsList, VersionChip, AddVersionDialog, HintLine, ClauseHistory } from './components/Thread';
 import { hintsFor, clauseHistory } from './lib/hints';
 import { chime, warmChimes } from './lib/chime';
-import { type Library, type Template, type TplVersion, type Thread, type ThreadVersion, type Side as LibSide, type Round, EMPTY_LIB, loadLibrary, loadRounds, saveLibrary, putFile, readVersion, fingerprint, pick, versionLabel, stemOf, live, uid, UNDO_MS, defaultPair, roundOf, matchThreads, dropVersion } from './lib/library';
+import { type Library, type Template, type TplVersion, type Thread, type ThreadVersion, type Side as LibSide, type Round, type LibFile, EMPTY_LIB, loadLibrary, loadRounds, saveLibrary, putFile, readVersion, fingerprint, pick, versionLabel, stemOf, live, uid, UNDO_MS, defaultPair, roundOf, matchThreads, dropVersion } from './lib/library';
 
 const api = (window as any).api;
 type Side = 0 | 1;
@@ -87,6 +89,10 @@ interface Prefs {
   draftMissing: 'auto' | 'ask';
   /** 1.9.5：我方成员（批注作者是这些名字时算我方） */
   ourMembers: string[];
+  /** 2.0 F17：「检测格式变化」记住上次的选择（同类 Word / PDF 比较时沿用） */
+  formatting: boolean;
+  /** 2.0 I2：修订审阅的审阅栏收成细栏（记在本机，下次沿用） */
+  rbCollapsed: boolean;
 }
 const sysUser = (() => { try { return String(api.userName?.() || ''); } catch { return ''; } })();
 const DEFAULT_PREFS: Prefs = {
@@ -99,7 +105,7 @@ const DEFAULT_PREFS: Prefs = {
   authorName: '', commentAccepted: true,
   riskMoney: true, riskDate: true, keywords: DEFAULT_KEYWORDS,
   paperFollowTheme: false, celebrate: false, mascotWalk: true,
-  draftName: '', finalName: '', draftMissing: 'auto', ourMembers: [],
+  draftName: '', finalName: '', draftMissing: 'auto', ourMembers: [], formatting: true, rbCollapsed: false,
 };
 function loadPrefs(): Prefs {
   // 1.9：没设过关键词时按界面语言给默认值（loadPrefs 在 initLang 之后）
@@ -300,8 +306,12 @@ export default function App() {
   const set = <K extends keyof Prefs>(k: K) => (v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v }));
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
-  const [formatting, setFormatting] = useState(true);
+  const [formatting, setFormatting] = useState(prefs.formatting);
+  /** 2.0 F8 / F9：图像模式的 Word / TXT 提示条关掉了；OCR 对有文字的文件“仍然识别” */
+  const [imgNoteOff, setImgNoteOff] = useState(false);
+  const [ocrForce, setOcrForce] = useState(false);
   // 1.9.3（F13）：格式变化太密时提示“只看文字修改”。fmtOff = 点了之后（只对这一对文件，可恢复）
+  const [richSlot, setRichSlot] = useState<HTMLElement | null>(null);
   const [fmtOff, setFmtOff] = useState<{ pk: string; n: number } | null>(null);
   const [recent, setRecent] = useState<any[]>([]);
   const [changedSides, setChangedSides] = useState<Side[]>([]);
@@ -337,6 +347,8 @@ export default function App() {
   const [exportBusy, setExportBusy] = useState(false);
   const [expAuthor, setExpAuthor] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  // 2.0.0 打磨 L2：「需要留意」是标记，可以和类型叠加（如 修改 + 需要留意）
+  const [riskOn, setRiskOn] = useState(false);
   const [pop, setPop] = useState<null | 'settings' | 'scope' | 'more'>(null);
   const closePop = useCallback(() => setPop(null), []);
   const gearRef = useRef<HTMLButtonElement>(null), scopeRef = useRef<HTMLButtonElement>(null), moreRef = useRef<HTMLButtonElement>(null);
@@ -444,7 +456,9 @@ export default function App() {
     await Promise.all([loadFile(0, fa), loadFile(1, fb)]);
     return true;
   };
-  const openThread = async (th: Thread, a?: ThreadVersion, b?: ThreadVersion) => {
+  /** 2.0 I3：已在比较页时留在当前模式；从首页打开进富文本；review = 点版本链里的进度，进修订审阅 */
+  const openThread = async (th: Thread, a?: ThreadVersion, b?: ThreadVersion, review = false) => {
+    const wasCompared = compared;
     dropReviewUndo();
     const vs = th.versions;
     const dp = !a && !b ? defaultPair(th) : null;
@@ -453,7 +467,8 @@ export default function App() {
     setThread(null);
     if (!(await loadPair(va, vb))) return;
     setThread({ id: th.id, a: va.id, b: vb.id });
-    setCompared(true); setTab(2);
+    setCompared(true);
+    if (review) setTab(2); else if (!wasCompared) setTab(0);
   };
   const updThread = (id: string, f: (th: Thread) => Thread) => commitLib({ ...libRef.current, threads: libRef.current.threads.map((x) => (x.id === id ? f(x) : x)) });
   // 记住这份往来稿上次比较的是哪一对（可能不相邻），首页再点它时回到这一对
@@ -477,24 +492,35 @@ export default function App() {
     return { id: uid(), n, side, added: now, file: inLib ? { sha: d.sha256!, ext: d.file.ext, size: d.file.size, name: d.file.name, mtime: d.file.mtime } : await putFile(d.file.path), fp: fingerprint(d), orig: inLib ? undefined : d.file.path };
   };
   /** 新建一份往来稿：原始 = V1（我方），修改后 = V2（对方） */
-  const createThread = async (da: DocModel, db: DocModel, tplRef?: { tid: string; v: TplVersion }): Promise<Thread> => {
+  const createThread = async (da: DocModel, db: DocModel, tplRef?: { tid: string; v: TplVersion }, opt?: { name: string; oursA: boolean }): Promise<Thread> => {
     const now = Date.now();
+    // 2.0 I3：谁是我方在弹窗里选（默认原始文档 = 我方）；从模板开始的往来稿不问（模板一定是我方）
+    const sa: LibSide = !opt || opt.oursA ? 'ours' : 'theirs', sb: LibSide = sa === 'ours' ? 'theirs' : 'ours';
     const v1: ThreadVersion = tplRef
       ? { id: uid(), n: 1, side: 'ours', added: now, file: tplRef.v.file, fp: tplRef.v.fp, orig: tplRef.v.orig, tpl: { tid: tplRef.tid, vid: tplRef.v.id } }
-      : await libVersion(da, 1, 'ours', now);
-    const v2 = await libVersion(db, 2, 'theirs', now);
-    const th: Thread = { id: uid(), name: cleanStem(db.file.name), created: now, updated: now, versions: [v1, v2], rounds: [], tpl: tplRef ? { tid: tplRef.tid, vid: tplRef.v.id } : undefined };
+      : await libVersion(da, 1, sa, now);
+    const v2 = await libVersion(db, 2, tplRef ? 'theirs' : sb, now);
+    const th: Thread = { id: uid(), name: opt?.name || defaultThreadName(da.file.name, db.file.name), created: now, updated: now, versions: [v1, v2], rounds: [], tpl: tplRef ? { tid: tplRef.tid, vid: tplRef.v.id } : undefined };
     await commitLib({ ...libRef.current, threads: [...libRef.current.threads, th] });
     return th;
   };
+  /** 2.0 F2：往来稿默认名 = 两份文件名的共同部分（和最近比较行一致）；没有共同部分时用原始文档名 */
+  const defaultThreadName = (a: string, b: string) => { const pn = pairName(a, b); return (pn?.common && cleanStem(pn.common)) || cleanStem(a); };
+  /** 2.0 I3：「存为往来稿」先弹窗问名称和谁是我方 */
+  const [saveAsk, setSaveAsk] = useState<{ a: string; b: string; name: string; oursA: boolean; run: (o: { name: string; oursA: boolean }) => void } | null>(null);
   /** 把当前的一对文件存成往来稿 */
-  const saveAsThread = async (tplRef?: { tid: string; v: TplVersion }) => {
+  const saveAsThread = async (tplRef?: { tid: string; v: TplVersion }, opt?: { name: string; oursA: boolean }) => {
     if (!A || !B) return;
+    if (!tplRef && !opt) {
+      if (pairInThread(A.sha256, B.sha256)) { const hit = pairInThread(A.sha256, B.sha256)!; setThread({ id: hit.th.id, a: hit.va.id, b: hit.vb.id }); flash(t('这两份已经在往来稿「{n}」里了', { n: hit.th.name })); return; }
+      setSaveAsk({ a: A.file.name, b: B.file.name, name: defaultThreadName(A.file.name, B.file.name), oursA: true, run: (o) => saveAsThread(undefined, o) });
+      return;
+    }
     // 这一对已经在某份往来稿里：直接进入，不重复建
     const hit = pairInThread(A.sha256, B.sha256);
     if (hit) { setThread({ id: hit.th.id, a: hit.va.id, b: hit.vb.id }); if (!tplRef) flash(t('这两份已经在往来稿「{n}」里了', { n: hit.th.name })); return; }
     try {
-      const th = await createThread(A, B, tplRef);
+      const th = await createThread(A, B, tplRef, opt);
       setThread({ id: th.id, a: th.versions[0].id, b: th.versions[1].id });
       if (!tplRef) flash(t('已存为往来稿「{n}」', { n: th.name }));
     } catch (e: any) { flash(t('没能存为往来稿：{e}', { e: String(e?.message || e) })); }
@@ -509,10 +535,11 @@ export default function App() {
   const [homeTab, setHomeTab] = useState<'recent' | 'threads'>(() => { try { return localStorage.getItem('docdiff.homeTab') === 'threads' ? 'threads' : 'recent'; } catch { return 'recent'; } });
   const pickHomeTab = (k: 'recent' | 'threads') => { setHomeTab(k); try { localStorage.setItem('docdiff.homeTab', k); } catch {} };
   const [showArch, setShowArch] = useState(false);
-  const saveRecentAsThread = async (r: any) => {
+  const saveRecentAsThread = async (r: any, opt?: { name: string; oursA: boolean }) => {
     if (savingRecent) return;
     const known = pairInThread(r.a.sha, r.b.sha);
     if (known) { flash(t('这两份已经在往来稿「{n}」里了', { n: known.th.name })); return; }
+    if (!opt) { setSaveAsk({ a: r.a.name, b: r.b.name, name: defaultThreadName(r.a.name, r.b.name), oursA: true, run: (o) => saveRecentAsThread(r, o) }); return; }
     const key = r.a.path + '\n' + r.b.path;
     setSavingRecent(key);
     try {
@@ -522,7 +549,7 @@ export default function App() {
       const [da, db] = await Promise.all([loadDoc(fa), loadDoc(fb)]);
       const hit = pairInThread(da.sha256, db.sha256);
       if (hit) { flash(t('这两份已经在往来稿「{n}」里了', { n: hit.th.name })); return; }
-      const th = await createThread(da, db);
+      const th = await createThread(da, db, undefined, opt);
       flash(t('已存为往来稿「{n}」', { n: th.name }));
     } catch (e: any) {
       flash(e instanceof NeedPassword ? t('没能存为往来稿：有密码的 PDF 要先打开这次比较，再存为往来稿') : t('没能存为往来稿：{e}', { e: String(e?.message || e) }));
@@ -541,7 +568,8 @@ export default function App() {
       setThread(null);
       if (!(await loadPair(va, f, true))) return;
       setThread({ id: th.id, a: va.id, b: v.id });
-      setCompared(true); setTab(2);
+      if (!compared) setTab(0); // 2.0 I3：已在比较页时留在当前模式
+      setCompared(true);
       flash(t('已加为 V{n}', { n: v.n }));
     } catch (e: any) { flash(String(e?.message || e)); }
   };
@@ -562,6 +590,45 @@ export default function App() {
       isLast ? t('已删除 V{n}', { n: v.n }) : t('已删除 V{n}，后面的版本已重新编号', { n: v.n }), undefined, 'lib',
       () => { if (back && threadRef.current?.id === back.id) { const a = snap.versions.find((x) => x.id === back.a), b = snap.versions.find((x) => x.id === back.b); if (a && b) openThread(snap, a, b); } });
     if (viewing) openThread(dropVersion(snap, v.id));
+  };
+  /** 2.0 I3：改成我方 / 对方——立刻生效，可撤销；审阅决定不受影响（决定针对文字，不是身份） */
+  const setVersionSide = (th: Thread, v: ThreadVersion, side: LibSide) => {
+    const flip = (l: Library, to: LibSide) => ({ ...l, threads: l.threads.map((y) => (y.id === th.id ? { ...y, versions: y.versions.map((x) => (x.id === v.id ? { ...x, side: to } : x)) } : y)) });
+    commitLib(flip(libRef.current, side));
+    undoTimer.current.clear();
+    setUndoToast({ msg: t(side === 'ours' ? 'V{n} 已改成我方' : 'V{n} 已改成对方', { n: v.n }), scope: 'lib', undo: () => { undoTimer.current.clear(); setUndoToast(null); commitLib(flip(libRef.current, v.side)); } });
+    undoTimer.current.set(() => setUndoToast(null), UNDO_MS);
+  };
+  /** 2.0 I3：替换某一版的文件——先确认会清掉哪几轮比较；编号、名称、我方 / 对方不变；10 秒内可撤销 */
+  const [replaceAsk, setReplaceAsk] = useState<{ th: Thread; v: ThreadVersion; f: FileInfo; d: DocModel; file: LibFile } | null>(null);
+  const pickReplace = async (th: Thread, v: ThreadVersion) => {
+    const f: FileInfo | null = await api.openDialog();
+    if (!f) return;
+    try {
+      const d = await loadDoc(f);
+      const file = await putFile(f.path);
+      const same = th.versions.find((x) => x.file.sha === file.sha);
+      if (same) { flash(t('这份文件已经是 V{n} 了', { n: same.n })); return; }
+      setReplaceAsk({ th, v, f, d, file });
+    } catch (e: any) { flash(String(e?.message || e)); }
+  };
+  const doReplace = () => {
+    const x = replaceAsk; if (!x) return;
+    setReplaceAsk(null);
+    const snap = libRef.current.threads.find((y) => y.id === x.th.id);
+    if (!snap) return;
+    const next: Thread = { ...snap, updated: Date.now(), versions: snap.versions.map((y) => (y.id === x.v.id ? { ...y, file: x.file, fp: fingerprint(x.d), orig: x.f.path } : y)), rounds: snap.rounds.filter((r) => r.a !== x.v.id && r.b !== x.v.id) };
+    commitLib({ ...libRef.current, threads: libRef.current.threads.map((y) => (y.id === snap.id ? next : y)) });
+    const viewing = threadRef.current?.id === snap.id ? { ...threadRef.current } : null;
+    if (viewing && (viewing.a === x.v.id || viewing.b === x.v.id)) { const a = next.versions.find((y) => y.id === viewing.a), b = next.versions.find((y) => y.id === viewing.b); if (a && b) openThread(next, a, b); }
+    undoTimer.current.clear();
+    setUndoToast({ msg: t('已替换 V{n} 的文件', { n: x.v.n }), scope: 'lib', undo: () => {
+      undoTimer.current.clear(); setUndoToast(null);
+      commitLib({ ...libRef.current, threads: libRef.current.threads.map((y) => (y.id === snap.id ? snap : y)) });
+      if (viewing && threadRef.current?.id === snap.id) { const a = snap.versions.find((y) => y.id === viewing.a), b = snap.versions.find((y) => y.id === viewing.b); if (a && b) openThread(snap, a, b); }
+      flash(t('已撤销替换'));
+    } });
+    undoTimer.current.set(() => setUndoToast(null), UNDO_MS);
   };
   const labelThreadVersion = (th: Thread, v: ThreadVersion, label: string) =>
     updThread(th.id, (x) => ({ ...x, versions: x.versions.map((y) => (y.id === v.id ? { ...y, label: label || undefined } : y)) }));
@@ -654,7 +721,23 @@ export default function App() {
     } catch { flash(t('示例文件没能打开')); }
   };
 
-  useEffect(() => { if (A && B) setFormatting(A.type === B.type && A.type !== 'txt'); }, [A?.type, B?.type]);
+  // 2.0.0 QA 复测：和左右顺序无关（路径和类型一起排序），交换左右不算换了一对
+  const pairId = [`${A?.file.path || A?.file.name || ''}#${A?.type}`, `${B?.file.path || B?.file.name || ''}#${B?.type}`].sort().join('|');
+  // 2.0.0 QA F17：换文件 = 新的一对，回到这一对的默认值；临时开关只属于上一对，从不写回全局偏好
+  useEffect(() => { if (A && B) setFormatting(A.type === B.type && A.type !== 'txt' && prefs.formatting); }, [pairId]);
+  // 2.0.0 打磨 P4：审阅栏收起 / 展开——高度过渡 + 内容淡入（两种布局是不同的 DOM，用 FLIP）
+  const rbPrevH = useRef(0);
+  useLayoutEffect(() => {
+    const el = document.querySelector('.review-bar') as HTMLElement | null; const h0 = rbPrevH.current;
+    if (!el || !h0 || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const h1 = el.offsetHeight; if (Math.abs(h1 - h0) < 2) return;
+    el.style.height = `${h0}px`; el.style.overflow = 'hidden'; void el.offsetHeight;
+    el.style.transition = 'height var(--dur-advance) var(--ease)'; el.style.height = `${h1}px`; el.classList.add('rb-swap');
+    const done = () => { el.style.height = ''; el.style.transition = ''; el.style.overflow = ''; el.classList.remove('rb-swap'); };
+    const tm = setTimeout(done, 260); return () => { clearTimeout(tm); done(); };
+  }, [prefs.rbCollapsed]);
+  useLayoutEffect(() => { const el = document.querySelector('.review-bar') as HTMLElement | null; rbPrevH.current = el ? el.offsetHeight : 0; });
+
 
   // 命令行 / Finder 打开
   useEffect(() => {
@@ -786,12 +869,19 @@ export default function App() {
   // 1.9.9：示例合同里“星河科技法务部”是我方（示例文件没有路径，名字固定）
   const isSample = !!RA && !!RB && !RA.file.path && !RB.file.path && RA.file.name === '示例合同_v1.docx' && RB.file.name === '示例合同_v2.docx';
   const ourMembers = useMemo(() => (isSample ? [...prefs.ourMembers, SAMPLE_OURS] : prefs.ourMembers), [isSample, prefs.ourMembers]);
-  const threads = useMemo<CmThread[]>(() => (richRes && RA && RB && (RA.comments?.length || RB.comments?.length)
-    ? buildThreads(RA, RB, richRes, { ours: ourMembers, reviewer, overrides: cmSt.own, localReplies: cmSt.replies, rowClause }) : []),
-  [richRes, RA, RB, ourMembers, reviewer, cmSt.own, cmSt.replies, rowClause]);
-  const cmBy = useMemo(() => { const m = new Map<number, CmThread[]>(); for (const th of threads) for (const c of th.cids) (m.get(c) || m.set(c, []).get(c)!).push(th); return m; }, [threads]);
-  const cmRich = useMemo(() => (threads.length && richRes ? cmView(richRes, threads, 'rich') : undefined), [threads, richRes]);
-  const cmRed = useMemo(() => (threads.length && richRes ? cmView(richRes, threads, 'redline') : undefined), [threads, richRes]);
+  // 2.0 QA（保存回复掉帧）：批注定位和纸面标记只在文档 / 比较结果 / 归属变化时重算；
+  // 只改回复时不再整份重新定位 1,000 条批注，只更新「已回复」状态（原地写到同一批线程对象上）
+  const baseThreads = useMemo<CmThread[]>(() => (richRes && RA && RB && (RA.comments?.length || RB.comments?.length)
+    ? buildThreads(RA, RB, richRes, { ours: ourMembers, reviewer, overrides: cmSt.own, rowClause }) : []),
+  [richRes, RA, RB, ourMembers, reviewer, cmSt.own, rowClause]);
+  const threads = useMemo<CmThread[]>(() => {
+    const ours = new Set([...ourMembers, reviewer].filter(Boolean).map(normName));
+    for (const th of baseThreads) th.replied = th.replies.some((x) => ours.has(normName(x.author || ''))) || !!cmSt.replies?.[th.key];
+    return [...baseThreads];
+  }, [baseThreads, cmSt.replies]);
+  const cmBy = useMemo(() => { const m = new Map<number, CmThread[]>(); for (const th of baseThreads) for (const c of th.cids) (m.get(c) || m.set(c, []).get(c)!).push(th); return m; }, [baseThreads]);
+  const cmRich = useMemo(() => (baseThreads.length && richRes ? cmView(richRes, baseThreads, 'rich') : undefined), [baseThreads, richRes]);
+  const cmRed = useMemo(() => (baseThreads.length && richRes ? cmView(richRes, baseThreads, 'redline') : undefined), [baseThreads, richRes]);
   const cmCount = useMemo(() => threads.filter(cmLive).length, [threads]);
   const ourSet = useMemo(() => new Set([...ourMembers, reviewer].map(normName)), [ourMembers, reviewer]);
   const isOurs = (n: string) => ourSet.has(normName(n));
@@ -840,10 +930,20 @@ export default function App() {
     if (th.row === undefined) { openCm([th.key], el); return; }
     if (th.cids.length) setSelCid(th.cids[0]);
     setCmJump((j) => ({ row: th.row!, n: (j?.n || 0) + 1 }));
-    setTimeout(() => {
+    // 2.0 QA：远处的段落要先分批挂载、再平滑滚动；等批注标真正进入视口、滚动停下后再弹卡片（最多等 3 秒），一次点击就到位
+    const t0 = performance.now(); let lastTop = NaN, still = 0;
+    const tick = () => {
       const pin = mainRef.current?.querySelector(`.cm-pin[data-cmk~="${th.key}"]`) as HTMLElement | null;
-      openCm([th.key], pin || el);
-    }, 420);
+      if (pin) {
+        const r = pin.getBoundingClientRect(), vh = window.innerHeight;
+        const inView = r.bottom > 0 && r.top < vh && r.height > 0;
+        still = Math.abs(r.top - lastTop) < 1 ? still + 1 : 0; lastTop = r.top;
+        if (inView && still >= 3) { openCm([th.key], pin); return; }
+      }
+      if (performance.now() - t0 > 3000) { openCm([th.key], pin || el); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   };
   /** 画布里点了批注标 / 点线文字、检查器差异行尾的批注标 */
   const onCmClick = (e: React.MouseEvent) => {
@@ -878,7 +978,7 @@ export default function App() {
   // 换了文件（交换左右、换版本、换文档）：上一对文件的撤销提示作废
   useEffect(() => { dropReviewUndo(); }, [pk]);
   // 换了一对文件：上一对因为提示关掉的格式检测恢复（这一对重新判断）
-  useEffect(() => { if (fmtOff && fmtOff.pk !== pk) { setFmtOff(null); if (A && B && A.type === B.type && A.type !== 'txt') setFormatting(true); } }, [pk]);
+  useEffect(() => { if (fmtOff && fmtOff.pk !== pk) { setFmtOff(null); if (A && B && A.type === B.type && A.type !== 'txt') setFormatting(prefs.formatting); } }, [pk]);
   const decFor = useRef<DiffResult | null>(null);
   /** 当前决定属于哪一对文件（1.9.2：往来稿摘要只写给决定所属的那一轮） */
   const decPk = useRef('');
@@ -947,6 +1047,10 @@ export default function App() {
   const baseOfPath = (p: string) => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
   // 审阅稿只属于修订审阅（beta.6）：进入修订审阅后才开始检查、生成和同步；之后切到别的模式也不打断正在进行的写入，但不显示
   const [draftArmed, setDraftArmed] = useState('');
+  /** 2.0 I3（QA）：审阅稿的作者 / 文件名跟着右侧版本的身份走——右侧是我方时，修订作者写我方审阅人、文件名不加「我方意见」 */
+  const bOurs = !!(activeTh && thread && activeTh.versions.find((v) => v.id === thread.b)?.side === 'ours');
+  const draftTheirs = () => (bOurs ? reviewer : prefs.authorName.trim() || B?.meta['最后修改者'] || B?.meta['作者'] || t('修改方'));
+  const draftPattern = () => prefs.draftName.trim() || t(bOurs ? '{name}-审阅稿' : '{name}-我方意见');
   useEffect(() => { if (tab === 2 && pk && draftArmed !== pk) setDraftArmed(pk); }, [tab, pk]);
   useEffect(() => {
     if (!richRes || !RA || !RB || !B || B.type !== 'docx' || !B.file.path || !pk || draftArmed !== pk) { setDraftSync(null); setDraftState({ s: 'none', unwritten: [], prior: 0 }); return; }
@@ -954,8 +1058,8 @@ export default function App() {
     const sync = new DraftSync({
       pk, bPath: B.file.path, bName: B.file.name, noDir: !!(B.file as any).lib, bData: B.file.data, plan,
       reviewer, initials: prefs.reviewerInitials.trim() || initialsOf(reviewer),
-      theirs: prefs.authorName.trim() || B.meta['最后修改者'] || B.meta['作者'] || t('修改方'),
-      theirsDate: B.file.mtime || Date.now(), pattern: prefs.draftName.trim() || t('{name}-我方意见'),
+      theirs: draftTheirs(),
+      theirsDate: B.file.mtime || Date.now(), pattern: draftPattern(),
       onMissing: prefs.draftMissing,
     });
     const off = sync.subscribe(setDraftState);
@@ -968,7 +1072,7 @@ export default function App() {
   cmDraftRef.current = cmDraft;
   useEffect(() => { draftSync?.setComments(cmDraft); }, [draftSync, cmDraft]);
   const draftVer = activeTh && thread ? activeTh.versions.find((v) => v.id === thread.b) : null;
-  useEffect(() => { if (draftSync) { draftSync.ctx.ver = draftVer ? `V${draftVer.n}` : undefined; const renamed = draftSync.ctx.reviewer !== reviewer || draftSync.ctx.initials !== (prefs.reviewerInitials.trim() || initialsOf(reviewer)); draftSync.ctx.initials = prefs.reviewerInitials.trim() || initialsOf(reviewer); if (renamed) { draftSync.ctx.reviewer = reviewer; draftSync.touch(); } draftSync.ctx.reviewer = reviewer; draftSync.ctx.onMissing = prefs.draftMissing; draftSync.ctx.pattern = prefs.draftName.trim() || t('{name}-我方意见'); draftSync.ctx.theirs = prefs.authorName.trim() || B?.meta['最后修改者'] || B?.meta['作者'] || t('修改方'); } }, [draftSync, reviewer, prefs.reviewerInitials, prefs.draftName, prefs.authorName, prefs.draftMissing, draftVer]);
+  useEffect(() => { if (draftSync) { draftSync.ctx.ver = draftVer ? `V${draftVer.n}` : undefined; const renamed = draftSync.ctx.reviewer !== reviewer || draftSync.ctx.initials !== (prefs.reviewerInitials.trim() || initialsOf(reviewer)); draftSync.ctx.initials = prefs.reviewerInitials.trim() || initialsOf(reviewer); if (renamed) { draftSync.ctx.reviewer = reviewer; draftSync.touch(); } draftSync.ctx.reviewer = reviewer; draftSync.ctx.onMissing = prefs.draftMissing; const np = draftPattern(), nt = draftTheirs(); const sideChanged = draftSync.ctx.theirs !== nt || draftSync.ctx.pattern !== np; draftSync.ctx.pattern = np; draftSync.ctx.theirs = nt; if (sideChanged) draftSync.touch(); } }, [draftSync, reviewer, prefs.reviewerInitials, prefs.draftName, prefs.authorName, prefs.draftMissing, draftVer, bOurs]);
   // 往来稿：这一轮的结论摘要存进往来稿（只存有结论或备注的处），供下一轮的“上轮”提示和条款历史使用
   // 1.9.2：待写的摘要按“往来稿 + 这一对版本”各自记，换到别的版本对、离开往来稿或退出时立刻写掉，不再被新版本对取消；
   // 只在决定确实属于这一对版本时才写（换版本时新结果还没出来，不能把旧决定记到新的一轮上）。
@@ -1044,12 +1148,14 @@ export default function App() {
 
   useEffect(() => setDismissDegraded(false), [docSig, optKey]);
   useEffect(() => setSelCid(null), [tab, richRes, plainRes, ocrRes]);
-  useEffect(() => setFilter('all'), [docSig]);
-  useEffect(() => { setPop(null); if (filter === 'risk' && tab !== 0 && tab !== 2) setFilter('all'); }, [tab]);
+  useEffect(() => { setFilter('all'); setRiskOn(false); }, [docSig]);
+  useEffect(() => { setPop(null); if (riskOn && tab !== 0 && tab !== 2) setRiskOn(false); }, [tab]);
 
   const curRes: DiffResult | null = tab === 0 || tab === 2 ? richRes : tab === 1 ? plainRes : tab === 4 ? ocrRes : null;
   const changes: Change[] = curRes?.changes || [];
-  const shown: Change[] = useMemo(() => (filter === 'all' || filter === 'cm' ? changes : filter === 'risk' ? changes.filter((c) => riskById.has(c.id)) : changes.filter((c) => c.kind === filter)), [changes, filter, riskById]);
+  const shown: Change[] = useMemo(() => { if (filter === 'cm') return changes; let x = filter === 'all' || filter === 'risk' ? changes : changes.filter((c) => c.kind === filter); if (riskOn) x = x.filter((c) => riskById.has(c.id)); return x; }, [changes, filter, riskOn, riskById]);
+  const filterLabel = [filter !== 'all' && filter !== 'cm' && filter !== 'risk' ? KIND_LABEL[filter as ChangeKind] : '', riskOn ? t('需要留意') : ''].filter(Boolean).join(' · ');
+  const clearFilter = () => { setFilter('all'); setRiskOn(false); };
   // 悬停清单里的一行：纸上对应的字和地图刻度描边（不跳转）
   const hoverCid = useCallback((id: number | null) => {
     document.querySelectorAll('.hov').forEach((el) => el.classList.remove('hov'));
@@ -1094,6 +1200,7 @@ export default function App() {
       return;
     }
     if (cid == null) return;
+    if (!prefs.reviewerAsked) set('reviewerAsked')(true); // 2.0 F7：做第一个决定后身份提示消失
     const next = { ...decisions, [cid]: mkDec(v, decisions[cid]) };
     decideOrder.current = [...decideOrder.current.filter((x) => x !== cid), cid];
     setDecisions(next);
@@ -1330,7 +1437,7 @@ export default function App() {
   const findable = compared && (tab === 0 || tab === 1 || tab === 2 || (tab === 4 && !!ocrRes));
   const openFind = () => { setFindOpen(true); setFindKey((k) => k + 1); };
   useEffect(() => { if (!findable) setFindOpen(false); }, [findable]);
-  actions.current = { open, swap, clearAll, go, decide, setTab, startCompare, toggleNav, toggleAside, compared, tab, selCid, findable, openFind, openKeys: () => setKeysOpen(true), // 首页的撤销只在首页按 U 生效；审阅类的只对同一对文件生效（1.9 · QA P1）
+  actions.current = { open, swap, clearAll, go, decide, setTab, setRb: (v: boolean) => set('rbCollapsed')(v), startCompare, toggleNav, toggleAside, compared, tab, selCid, findable, openFind, openKeys: () => setKeysOpen(true), // 首页的撤销只在首页按 U 生效；审阅类的只对同一对文件生效（1.9 · QA P1）
     undoBulk: !undoToast ? undefined : undoToast.scope === 'lib' ? undoToast.undo : undoToast.scope === 'home' ? (!compared ? undoToast.undo : undefined) : undoToast.scope === pk ? undoToast.undo : undefined, modal: !!(pwd || pasteSide !== null || showSettings || exportOpen || pop || bulkAsk) };
   useEffect(() => api.onMenu((cmd: string, arg?: any) => {
     const a = actions.current;
@@ -1366,6 +1473,9 @@ export default function App() {
       if (e.key.toLowerCase() === 'u' && a.undoBulk && (!a.compared || a.tab !== 2)) { e.preventDefault(); a.undoBulk(); return; }
       if (!a.compared) { if (e.key === 'Enter' && t.tagName !== 'BUTTON') a.startCompare(); return; }
       const k = e.key.toLowerCase();
+      // 2.0 I2：修订审阅里 ↑ ↓ / J K 换一处时展开审阅栏；Esc 收起（输入框里的 Esc 只让输入框失焦，上面已经返回）
+      if (a.tab === 2 && (k === 'j' || k === 'k' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown' || k === 'n')) a.setRb(false);
+      if (a.tab === 2 && e.key === 'Escape' && !document.querySelector('.findbar')) { a.setRb(true); return; }
       if (k === 'j') { a.go(1); e.preventDefault(); }
       else if (k === 'k') { a.go(-1); e.preventDefault(); }
       else if (a.tab === 2) {
@@ -1376,6 +1486,8 @@ export default function App() {
         else if (k === 'n') { e.preventDefault(); noteRef.current?.focus(); }
         else if (e.key === 'ArrowRight') a.go(1);
         else if (e.key === 'ArrowLeft') a.go(-1);
+        else if (e.key === 'ArrowDown') { e.preventDefault(); a.go(1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); a.go(-1); }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -1662,7 +1774,7 @@ export default function App() {
                           </button>
                         ))}
                       </div>
-                      {actThreads.length > 0 && <button type="button" className="btn sm plain icon demo-btn" onClick={() => setDemo('lib')} title={t('看看往来稿怎么用（30 秒）')} aria-label={t('看看往来稿怎么用（30 秒）')}><I.IconPlay /></button>}
+                      {(recent.length > 0 || actThreads.length > 0) && <button type="button" className="link-btn how-btn" onClick={() => setDemo('lib')} title={t('看看往来稿怎么用（30 秒）')}>{t('怎么用')}</button>}
                       <span className="grow" />
                       {homeTab === 'recent' && recent.length > 0 && <button type="button" className="btn sm plain" onClick={async () => { await api.recentClear?.(); setRecent([]); }}>{t('清空')}</button>}
                       {homeTab === 'threads' && archThreads.length > 0 && <button type="button" className="btn sm plain" onClick={() => setShowArch(!showArch)}>{showArch ? t('返回') : t('已归档 {n}', { n: archThreads.length })}</button>}
@@ -1682,7 +1794,11 @@ export default function App() {
                         <ThreadsList threads={showArch ? archThreads : actThreads} archived={showArch} onOpen={(th) => openThread(th)} onRename={(th, name) => updThread(th.id, (x) => ({ ...x, name, updated: Date.now() }))}
                           onArchive={(th, on) => updThread(th.id, (x) => ({ ...x, archived: on ? Date.now() : undefined }))} onDelete={deleteThread} onDemo={() => setDemo('lib')} />
                       )}
+                      {/* 2.0 A3：列表少于 3 条时补一行提示，不留大片空白 */}
+                      {homeTab === 'recent' && recent.length > 0 && recent.length < 3 && <p className="lib-hint">{t('对方再发来新版本，拖进来就能接着比。')}</p>}
                     </div>
+                    {/* 2.0 A1：两张卡片同结构，左卡也有底栏 */}
+                    <div className="lib-foot">{t('往来稿：对方发来新版本时接着比')}</div>
                   </section>
                   <TemplatesCard lib={lib} threadCount={(tid) => live(lib.threads).filter((x) => x.tpl?.tid === tid).length} busy={libBusy} onUse={(tp) => setTplDlg(tp.id)} onNew={newTemplate} onAddVersion={addTplVersion}
                     onRename={renameTpl} onDelete={deleteTpl} onDeleteVersion={deleteTplVersion} onDemo={() => setDemo('tpl')} />
@@ -1707,9 +1823,9 @@ export default function App() {
   // =================== 比较界面（规范 3.0：工具栏 + 侧栏 + 画布 + 检查器）===================
   const stats = curRes?.stats;
   const navCount = (i: number): [string | number, string] | undefined =>
-    i === 0 && richRes ? [richRes.changes.length, t('含格式与移动的差异总数')]
-    : i === 1 && plainRes ? [plainRes.changes.length, t('按行比较、不含格式，所以数字可能和富文本不同')]
-    : i === 2 && richRes ? [`${richRes.changes.filter((c) => decisions[c.id]?.v).length}/${richRes.changes.length}`, t('已审阅 / 总数')]
+    i === 0 && richRes ? [richRes.changes.length, t('按差异计，含格式和页眉；批注另计')]
+    : i === 1 && plainRes ? [plainRes.changes.length, t('按行内文字计，不含格式、页眉和批注')]
+    : i === 2 && richRes ? [`${richRes.changes.filter((c) => decisions[c.id]?.v).length}/${richRes.changes.length}`, t('已决定 / 全部修订')]
     : i === 4 && ocrRes ? [ocrRes.changes.length, t('按识别出的文字逐行比较')]
     : undefined;
   const navOpen = narrow ? navWide : prefs.navOpen;
@@ -1723,8 +1839,11 @@ export default function App() {
   const hideToggle = (on: boolean, onChange: (v: boolean) => void, label: string) => (
     <label className="ch-opt"><Switch on={on} onChange={onChange} label={label} size="sm" />{label}</label>
   );
+  /** 2.0 B3：OCR 遇到两份都有文字的文件，不需要识别 */
+  const ocrSkip = tab === 4 && !ocrRes && !ocrForce && ocr.status !== 'running' && !!A && !!B && A.type !== 'pdf' && B.type !== 'pdf';
   let canvasTools: React.ReactNode = null;
-  if (tab === 0) canvasTools = hideToggle(prefs.hideRich, set('hideRich'), t('只看有变化的段落'));
+  // 2.0.0 打磨 L1：富文本的开关放进文件标签行（RichView 里的 .rh-tools），文案缩短，悬停写全
+  if (tab === 0) canvasTools = <label className="ch-opt" title={t('只看有变化的段落')}><Switch on={prefs.hideRich} onChange={set('hideRich')} label={t('只看有变化的段落')} size="sm" />{t('只看变化')}</label>;
   else if (tab === 1 || (tab === 4 && ocrRes)) canvasTools = (<>
     <Seg value={prefs.layout} options={[['split', t('并排')], ['unified', t('合并')]]} onChange={set('layout')} label={t('布局')} />
     {hideToggle(prefs.hidePlain, set('hidePlain'), t('只看有变化的行'))}
@@ -1735,14 +1854,15 @@ export default function App() {
     <Select size="s" label={t('缩放')} title={t('缩放')} value={zoom} onChange={setZoom} minWidth={120}
       options={[0.5, 0.75, 1, 1.25, 1.5, 2].map((z) => ({ value: z, label: `${z * 100}%` }))} />
   </>);
-  if (tab === 4) canvasTools = (<>
+  if (tab === 4 && !ocrSkip) canvasTools = (<>
     {canvasTools}
     <Select size="s" label={t('识别语言')} value={prefs.ocrLang} onChange={(v) => set('ocrLang')(v as OcrLang)} disabled={ocr.status === 'running'}
       options={[{ value: 'chi_sim+eng', label: t('中文 + 英文') }, { value: 'chi_sim', label: t('仅中文') }, { value: 'eng', label: t('仅英文') }]} />
     {ocr.status === 'running' ? <button className="btn sm" onClick={cancelOcr}>{t('取消识别')}</button>
       : ocrRes ? <button className="btn sm" onClick={() => runOcr()}>{t('重新识别')}</button> : null}
   </>);
-  const canvasTitle = t(tab === 2 ? '修改后文档' : '原始文档 · 修改后文档');
+  // 2.0.0 设计评审 V3：富文本 / 图像两栏各有文件标签，画布标题不再重复
+  const canvasTitle = tab === 0 || tab === 3 ? '' : t(tab === 2 ? '修改后文档' : tab === 5 ? '文件详情' : '原始文档 · 修改后文档');
 
   // 主体
   let body: React.ReactNode = null;
@@ -1772,15 +1892,26 @@ export default function App() {
       <button className="btn primary" onClick={diffJob.retry}>{t('重新比较')}</button>
     </div>
   );
-  else if (tab === 0 && richRes && RA && RB) body = richRes.rows.length ? <RichView A={RA} B={RB} res={richRes} selCid={selCid} onSel={setSelCid} hideUnchanged={prefs.hideRich} cm={cmRich} cmOpen={cmOpen?.keys[0] ?? null} jumpTo={cmJump} />
+  else if (tab === 0 && richRes && RA && RB) body = richRes.rows.length ? <RichView toolsSlot={setRichSlot} A={RA} B={RB} res={richRes} selCid={selCid} onSel={setSelCid} hideUnchanged={prefs.hideRich} cm={cmRich} cmOpen={cmOpen?.keys[0] ?? null} jumpTo={cmJump} />
     : <div className="empty-state"><Mascot mood="oops" size={96} /><h2>{t('没找到可以比较的文字')}</h2><div>{t((A.type === 'pdf' || B.type === 'pdf') ? '如果是扫描件，试试「OCR 文本」或「图像」模式。' : '两份文档好像都是空的。')}</div></div>;
   else if (tab === 1 && plainRes && plainBlocks) body = <PlainView A={plainBlocks[0]} B={plainBlocks[1]} res={plainRes} selCid={selCid} onSel={setSelCid} layout={prefs.layout} wrap={prefs.wrap} hideUnchanged={prefs.hidePlain} />;
-  else if (tab === 2 && richRes && RA && RB) body = changes.length || threads.length ? <RedlineView A={RA} B={RB} res={richRes} selCid={selCid} onSel={setSelCid} decisions={decisions} innerRef={redlineRef} cm={cmRed} cmOpen={cmOpen?.keys[0] ?? null} jumpTo={cmJump} />
+  else if (tab === 2 && richRes && RA && RB) body = changes.length || threads.length ? <RedlineView A={RA} B={RB} res={richRes} selCid={selCid} onSel={(id) => { setSelCid(id); set('rbCollapsed')(false); }} onBlank={() => set('rbCollapsed')(true)} decisions={decisions} innerRef={redlineRef} cm={cmRed} cmOpen={cmOpen?.keys[0] ?? null} jumpTo={cmJump} />
     : <div className="empty-state"><Mascot mood="cheer" size={96} act="jump" /><h2>{t(prefs.mascotWalk ? '一字不差' : '没有需要审阅的修订')}</h2>{sameText}</div>;
   else if (tab === 3 && needGate && counts) body = <PageRangeGate mode="image" pagesA={counts.a} pagesB={counts.b} initial={pageRanges[pairSha]} onConfirm={setPageRange} />;
-  else if (tab === 3) body = <ImageView head={rangeHead} suspect={suspectPages} state={imgState} mode={prefs.imgMode} zoom={zoom} fade={fade} setFade={setFade} slider={slider} setSlider={setSlider} showBoxes={prefs.showBoxes} onlyDiff={onlyDiffPages} scrollRef={imgScroll} />;
+  else if (tab === 3) body = <>{!imgNoteOff && (A.type !== 'pdf' || B.type !== 'pdf') && (
+      <Notice tone="info" className="img-note" title={t('Word 和 TXT 会先在本机排版；前面多一段，后面会整体下移。逐字差异请看富文本。')}
+        action={<button type="button" className="btn sm" onClick={() => setTab(0)}>{t('去富文本')}</button>} onClose={() => setImgNoteOff(true)} />
+    )}<ImageView head={rangeHead} suspect={suspectPages} state={imgState} mode={prefs.imgMode} zoom={zoom} fade={fade} setFade={setFade} slider={slider} setSlider={setSlider} showBoxes={prefs.showBoxes} onlyDiff={onlyDiffPages} scrollRef={imgScroll} /></>;
   else if (tab === 4) {
-    if (ocrRes && ocrBlocks) body = <PlainView A={ocrBlocks[0]} B={ocrBlocks[1]} res={ocrRes} selCid={selCid} onSel={setSelCid} layout={prefs.layout} wrap={prefs.wrap} hideUnchanged={prefs.hidePlain} lowWords={lowWords} />;
+    if (ocrSkip) body = (
+      <div className="empty-state">
+        <Mascot mood="think" size={96} />
+        <h2>{t('这两份已经有文字')}</h2>
+        <div>{t('OCR 用于扫描件和截图型 PDF；Word / TXT 直接看富文本更准。')}</div>
+        <div className="es-acts"><button type="button" className="btn primary big" onClick={() => setTab(0)}>{t('去富文本')}</button><button type="button" className="btn big" onClick={() => setOcrForce(true)}>{t('仍然识别')}</button></div>
+      </div>
+    );
+    else if (ocrRes && ocrBlocks) body = <PlainView A={ocrBlocks[0]} B={ocrBlocks[1]} res={ocrRes} selCid={selCid} onSel={setSelCid} layout={prefs.layout} wrap={prefs.wrap} hideUnchanged={prefs.hidePlain} lowWords={lowWords} />;
     else if (ocr.status !== 'running' && needGate && counts) body = <PageRangeGate mode="ocr" pagesA={counts.a} pagesB={counts.b} onConfirm={(r) => { setPageRange(r); runOcr(r); }} />;
     else if (ocr.status === 'running') body = <div className="empty-state"><WaitMascot kind="ocr" title={t('正在识别文字…')} />{rangeHead}<div>{ocr.msg}</div><div className="progress"><div style={{ width: `${ocr.pct || 0}%` }} /></div><button className="btn sm plain" onClick={cancelOcr}>{t('取消')}</button></div>;
     else body = (
@@ -1793,7 +1924,7 @@ export default function App() {
         <button className="btn primary big" onClick={() => runOcr()} disabled={!pageRange}>{counts ? t('开始识别') : t('正在统计页数…')}</button>
       </div>
     );
-  } else if (tab === 5) body = <DetailsView A={A} B={B} />;
+  } else if (tab === 5) body = <DetailsView A={A} B={B} laidA={pageCounts?.key === pairSha ? pageCounts.a : undefined} laidB={pageCounts?.key === pairSha ? pageCounts.b : undefined} />;
 
   const showMap = (tab === 0 || tab === 1 || tab === 2 || (tab === 4 && !!ocrRes)) && shown.length > 0;
   const cur = changes.find((c) => c.id === selCid);
@@ -1820,7 +1951,7 @@ export default function App() {
       <Opt label={t('忽略引号样式（直引号 / 弯引号）')} hint={t('\' 和 ’、" 和 ” 视为相同，词中间的撇号也算')}><Switch on={prefs.normQuotes} onChange={set('normQuotes')} label={t('忽略引号样式（直引号 / 弯引号）')} /></Opt>
       <Opt label={t('忽略大小写')}><Switch on={prefs.ignoreCase} onChange={set('ignoreCase')} label={t('忽略大小写')} /></Opt>
       <Opt label={t('检测移动的段落')}><Switch on={prefs.detectMoves} onChange={set('detectMoves')} label={t('检测移动的段落')} /></Opt>
-      {isRichTab && <Opt label={t('检测格式变化')} hint={t(A.type !== B.type ? 'Word 与 PDF 互比时默认关闭' : '加粗、字号、颜色、标题级别')}><Switch on={formatting} onChange={(v) => { setFormatting(v); if (v) { fmtNoHint(pk); setFmtOff(null); } }} label={t('检测格式变化')} /></Opt>}
+      {isRichTab && <Opt label={t('检测格式变化')} hint={t(A.type !== B.type ? 'Word 与 PDF 互比时默认关闭' : '加粗、字号、颜色、标题级别')}><Switch on={formatting} onChange={(v) => { setFormatting(v); if (A.type === B.type && A.type !== 'txt') set('formatting')(v); if (v) { fmtNoHint(pk); setFmtOff(null); } }} label={t('检测格式变化')} /></Opt>}
       {(tab === 1 || tab === 4) && <Opt label={t('自动换行')}><Switch on={prefs.wrap} onChange={set('wrap')} label={t('自动换行')} /></Opt>}
       <Opt label={t('比较精度')}><Seg value={prefs.precision} options={[['word', t('按词')], ['char', t('按字符')]]} onChange={set('precision')} label={t('比较精度')} /></Opt>
     </>
@@ -1848,7 +1979,6 @@ export default function App() {
             </button>
           ))}
         </div>
-        <div className="insp-note">{t('Word 和 TXT 会先在本机排成页面再比较，分页可能和 Word 略有不同。')}</div>
       </>
     );
   } else if (hasInsp) {
@@ -1857,10 +1987,10 @@ export default function App() {
       <>
         <div className="sh">
           <span className="t">{t(tab === 2 ? '修订' : '差异')}</span>
-          {changes.length > 0 && <span className="cnt">{filter !== 'all' ? `${shown.length} / ${changes.length}` : changes.length}</span>}
+          {changes.length > 0 && <span className="cnt">{(filter !== 'all' && filter !== 'cm') || riskOn ? `${shown.length} / ${changes.length}` : changes.length}</span>}
           {tab === 2 && changes.length > 0 && <button ref={moreRef} type="button" className="ibtn sm act" onClick={() => setPop(pop === 'more' ? null : 'more')} title={t('全部接受 / 全部拒绝')} aria-label={t('更多操作')} aria-expanded={pop === 'more'}><I.IconMore /></button>}
         </div>
-        {(changes.length > 0 || (isRichTab && cmCount > 0)) && stats && <FilterChips stats={stats} risks={isRichTab ? risks.length : 0} comments={isRichTab ? cmCount : 0} value={filter} onChange={setFilter} />}
+        {(changes.length > 0 || (isRichTab && cmCount > 0)) && stats && <FilterChips stats={stats} risks={isRichTab ? risks.length : 0} comments={isRichTab ? cmCount : 0} value={filter} onChange={setFilter} riskOn={riskOn} onRisk={(v) => { setRiskOn(v); if (v && filter === 'cm') setFilter('all'); }} />}
         {isRichTab && fmtHint && (
           <div className="fmt-hint" role="status">
             <Notice tone="info" title={fmtHint.kind === 'font' ? t('{n} 处是格式变化，多数是整段字体不同', { n: fmtHint.n }) : fmtHint.kind === 'size' ? t('{n} 处是格式变化，多数是整段字号不同', { n: fmtHint.n }) : fmtHint.kind === 'both' ? t('{n} 处是格式变化，多数是整段字体、字号不同', { n: fmtHint.n }) : t('{n} 处是格式变化', { n: fmtHint.n })}>
@@ -1875,12 +2005,12 @@ export default function App() {
         {isRichTab && filter === 'cm' ? (
           <CommentList key={lang} threads={threads} sel={cmOpen?.keys[0] ?? null} onSel={pickCm} acts={cmActs} />
         ) : changes.length > 0 ? (
-          <ChangeList key={lang} changes={shown} all={changes} sel={selCid} onSel={setSelCid} onHover={hoverCid} decisions={tab === 2 ? decisions : undefined}
+          <ChangeList key={lang} changes={shown} all={changes} sel={selCid} onSel={(id: number) => { setSelCid(id); if (tab === 2) set('rbCollapsed')(false); }} onHover={hoverCid} decisions={tab === 2 ? decisions : undefined}
             clauses={isRichTab ? clauses : noClauses} risks={isRichTab ? riskById : new Map()} grouped={isRichTab} cmBy={isRichTab ? cmBy : undefined} />
         ) : (
           <div className="insp-empty">
             {curRes ? <><b>{t('在已比较的范围内未发现差异。')}</b>{scope?.notCompared.length ? <span>{t('未比较：{x}', { x: scope.notCompared.join(t('、')) })}</span> : null}</>
-              : tab === 4 ? <span>{t('识别完成后，这里会列出差异。')}</span> : null}
+              : tab === 4 ? <span>{ocrSkip ? t('这两份不需要识别。') : t('识别完成后，这里会列出差异。')}</span> : null}
           </div>
         )}
         {tab === 4 && ocr.status === 'done' && ocr.conf && (
@@ -1944,7 +2074,7 @@ export default function App() {
             const n = navCount(i);
             return (
               <button key={i} type="button" className={`nav-item ${tab === i ? 'on' : ''}`} onClick={() => setTab(i)} title={`${t(m.label)} · ${kbd(`mod+${i + 1}`)}${n ? '\n' + n[1] : ''}`} aria-current={tab === i ? 'page' : undefined}>
-                <span className={`mi mc-${m.c}`} aria-hidden="true">{m.g}</span><span className="lbl">{t(m.label)}</span>{n !== undefined && <span className="count">{n[0]}</span>}
+                <span className={`mi mc-${m.c}`} aria-hidden="true">{m.g}</span><span className="lbl">{t(m.label)}</span>{n !== undefined && <span className="count" title={n[1]}>{n[0]}</span>}
               </button>
             );
           })}
@@ -1965,31 +2095,44 @@ export default function App() {
             onPick={(a, b) => openThread(activeTh, a, b)} onAdd={() => setAddVer({ id: activeTh.id, f: null })}
             onDropFiles={(fs) => { if (fs[0]?.path) setAddVer({ id: activeTh.id, f: fs[0] }); else if (fs[0]) flash(t('这个文件没有路径，用“选择文件”打开它')); }}
             onRename={(name) => updThread(activeTh.id, (x) => ({ ...x, name, updated: Date.now() }))}
-            onLabel={(v, label) => labelThreadVersion(activeTh, v, label)} onDeleteVersion={(v) => deleteThreadVersion(activeTh, v)} />
+            onLabel={(v, label) => labelThreadVersion(activeTh, v, label)} onDeleteVersion={(v) => deleteThreadVersion(activeTh, v)}
+            onSide={(v, side) => setVersionSide(activeTh, v, side)} onReplace={(v) => pickReplace(activeTh, v)} onReview={(a, b) => openThread(activeTh, a, b, true)} />
         ) : (<>
         <FilePill side={0} doc={A} onOpen={() => open(0)} onFiles={(f) => onFiles(0, f)} changed={changedSides.includes(0)} onSave={A.file.path && B.file.path ? () => saveAsThread() : undefined} />
         <button type="button" className="ibtn" title={`${t('交换左右')} · ${kbd('mod+shift+S')}`} aria-label={t('交换左右')} onClick={swap}><I.IconSwap /></button>
         <FilePill side={1} doc={B} onOpen={() => open(1)} onFiles={(f) => onFiles(1, f)} changed={changedSides.includes(1)} onSave={A.file.path && B.file.path ? () => saveAsThread() : undefined} />
         </>)}
-        {(busy[0] || busy[1]) && <div className="spinner sm" />}
         <div className="tb-mid">
           {tab === 2 && changes.length > 0 ? (
             <>
+              <button type="button" className="ibtn" onClick={() => go(-1)} title={`${t('上一处')} · K`} aria-label={t('上一处')}><I.IconUp /></button>
               <div className="tb-prog" role="progressbar" aria-valuemin={0} aria-valuemax={changes.length} aria-valuenow={decidedCount} aria-label={t('审阅进度')}><i style={{ width: `${(decidedCount / changes.length) * 100}%` }} /></div>
               <span className="tb-pos">{decidedCount} / {changes.length}</span>
+              {/* 2.0 F4（QA）：修订审阅里也写明筛选 */}
+              {filterLabel && filter !== 'cm' && (
+                <span className="tb-filter">{filterLabel} {shown.length}<button type="button" className="tb-filter-x" onClick={clearFilter} title={t('清除筛选')} aria-label={t('清除筛选')}><I.IconX /></button></span>
+              )}
+              <button type="button" className="ibtn" onClick={() => go(1)} title={`${t('下一处')} · J`} aria-label={t('下一处')}><I.IconDown /></button>
             </>
           ) : canNav ? (
             <>
               <button type="button" className="ibtn" onClick={() => go(-1)} title={`${t('上一处')} · K`} aria-label={t('上一处')}><I.IconUp /></button>
               <span className="tb-pos">{shownIdx < 0 ? t('共 {n} 处', { n: shown.length }) : t('第 {i} / {n} 处', { i: shownIdx + 1, n: shown.length })}</span>
+              {/* 2.0 F4：有筛选时写明，点 ✕ 清掉；检查器开着、收起都一样 */}
+              {filterLabel && filter !== 'cm' && (
+                <span className="tb-filter">{filterLabel}<button type="button" className="tb-filter-x" onClick={clearFilter} title={t('清除筛选')} aria-label={t('清除筛选')}><I.IconX /></button></span>
+              )}
               <button type="button" className="ibtn" onClick={() => go(1)} title={`${t('下一处')} · J`} aria-label={t('下一处')}><I.IconDown /></button>
             </>
           ) : null}
         </div>
-        {tab !== 5 && <button ref={gearRef} type="button" className="ibtn" onClick={() => setPop(pop === 'settings' ? null : 'settings')} title={t('比较设置')} aria-label={t('比较设置')} aria-expanded={pop === 'settings'}><I.IconGear /></button>}
+        {(busy[0] || busy[1]) && <div className="spinner sm" />}
+        <span className="tb-grow" />
+        {tab !== 5 && <button ref={gearRef} type="button" className="ibtn" onClick={() => setPop(pop === 'settings' ? null : 'settings')} title={t('比较选项')} aria-label={t('比较选项')} aria-expanded={pop === 'settings'}><I.IconSliders /></button>}
         {curRes && <button type="button" className="btn tb-copy" onClick={copySummary} title={t('复制为 Markdown，可粘贴到邮件 / 飞书 / 文档')} aria-label={t('复制摘要')}><I.IconCopy /><span className="lbl">{t('复制摘要')}</span></button>}
+        {richRes && isRichTab && <span className="tb-div" aria-hidden="true" />}
         {richRes && tab === 2 && draftSync && B && (
-          <DraftChip state={draftState} sync={draftSync} bPath={B.file.path} narrow={false} finalReq={finalReq} hideTip={tab === 2 && doneOpen} origLabel={origLabel} decided={richRes.changes.filter((c) => decisions[c.id]?.v).length}
+          <DraftChip bOurs={bOurs} state={draftState} sync={draftSync} bPath={B.file.path} narrow={false} finalReq={finalReq} hideTip={tab === 2 && doneOpen} origLabel={origLabel} decided={richRes.changes.filter((c) => decisions[c.id]?.v).length}
             pending={richRes.changes.filter((c) => !decisions[c.id]?.v || decisions[c.id]?.v === 'h').length} held={heldN} onFinal={(p) => { setFinalMade(p); cheer('gradcap'); if (allDecided) setDoneOpen(true); return allDecided; }} finalPattern={prefs.finalName.trim() || t('{name}-定稿')}
             onJump={(cid) => { setTab(2); setFilter('all'); setSelCid(cid); }} flash={flash} cmGone={cmGone} />
         )}
@@ -1999,11 +2142,13 @@ export default function App() {
 
       <main className="center">
         <h1 className="sr-only">{t('比较结果：{a} → {b}', { a: A?.file.name || '', b: B?.file.name || '' })}</h1>
-        <div className="ch">
-          <span className="t">{canvasTitle}</span>
-          <span className="grow" />
-          {canvasTools}
-        </div>
+        {tab === 0 && richRes?.rows.length ? (richSlot && createPortal(canvasTools, richSlot)) : (
+          <div className="ch">
+            <span className="t">{canvasTitle}</span>
+            <span className="grow" />
+            {canvasTools}
+          </div>
+        )}
         {changedSides.length > 0 && (
           <Notice className="bar" title={t('「{f}」刚刚在磁盘上被修改了', { f: changedSides.map((s) => docs[s]?.file.name).join('」/「') })}
             action={<button className="btn sm" onClick={reloadChanged}>{t('重新比较')}</button>} onClose={() => setChangedSides([])} closeLabel={t('忽略')} />
@@ -2070,25 +2215,16 @@ export default function App() {
           {findOpen && findable && <FindBar rootRef={mainRef} focusKey={findKey} onClose={() => setFindOpen(false)} dep={[tab, curRes, prefs.hideRich, prefs.hidePlain, prefs.layout, decisions]} />}
           {showMap && <ChangeMap changes={changes} filter={filter === 'all' || filter === 'risk' || filter === 'cm' ? [] : [filter]} selCid={selCid} onSel={setSelCid} dep={[curRes, tab, prefs.hideRich, prefs.hidePlain, prefs.layout, prefs.wrap, decisions, inspOpen, navOpen, askReviewer]} />}
         </div>
-        {askReviewer && (
-          <div className="reviewer-ask" role="note">
-            <span className="chip"><span className="av">{(prefs.reviewerInitials || initialsOf(reviewer)).slice(0, 2)}</span>{reviewer}</span>
-            {editName === null ? (
-              <>
-                <span className="grow">{t('你将以「{n}」的身份审阅。每个决定都会在导出的 Word 里署这个名字。', { n: reviewer })}</span>
-                <button className="btn sm" onClick={() => setEditName(prefs.reviewerName)}>{t('改名字')}</button>
-                <button className="btn sm primary" onClick={() => set('reviewerAsked')(true)}>{t('好的')}</button>
-              </>
-            ) : (
-              <>
-                <TextInput size="s" className="grow" autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} aria-label={t('审阅人姓名')}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && editName.trim()) { setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()), reviewerAsked: true })); setEditName(null); } if (e.key === 'Escape') setEditName(null); }} />
-                <button className="btn sm primary" disabled={!editName.trim()} onClick={() => { setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()), reviewerAsked: true })); setEditName(null); }}>{t('保存')}</button>
-              </>
-            )}
+        {tab === 2 && changes.length > 0 && prefs.rbCollapsed && (
+          <div className={`review-bar collapsed ${feedback ? 'fb-' + feedback : curDec?.v ? 'is-' + curDec.v : ''}`} role="button" tabIndex={0} aria-label={t('展开审阅栏')}
+            onClick={() => set('rbCollapsed')(false)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set('rbCollapsed')(false); } }}>
+            <span className={`nb k-${cur?.kind || 'mod'} ${curDec?.v ? 'v-' + curDec.v : ''}`} aria-hidden="true">{curDec?.v === 'a' ? '✓' : curDec?.v === 'r' ? '✕' : curDec?.v === 'h' ? '?' : curIdx + 1 || '·'}</span>
+            <span className="rb-where">{feedback ? t(VERDICT_FB[feedback]) : cur ? <>{cur.sec && cur.sec !== 'body' ? t(cur.sec === 'header' ? '页眉' : cur.sec === 'footer' ? '页脚' : '脚注') : clauses.get(cur.id) ?? t('开头部分')}{' · '}{t('第 {i} / {n} 处', { i: curIdx + 1, n: changes.length })}</> : t('点文中任意一处修订开始审阅')}</span>
+            <span className="rb-quote">{cur ? (cur.kind === 'ins' ? `${t('新增')} ${short(cur.after, 80)}` : cur.kind === 'del' ? `${t('删除')} ${short(cur.before, 80)}` : cur.kind === 'mod' ? `${short(cur.before, 40)} → ${short(cur.after, 40)}` : short(cur.before, 80)) : ''}</span>
+            <button type="button" className="icon-btn sm rb-toggle" title={`${t('展开')} · ↑ ↓`} aria-label={t('展开审阅栏')} onClick={(e) => { e.stopPropagation(); set('rbCollapsed')(false); }}><I.IconExpand /></button>
           </div>
         )}
-        {tab === 2 && changes.length > 0 && (
+        {tab === 2 && changes.length > 0 && !prefs.rbCollapsed && (
           <div className={`review-bar ${feedback ? 'fb-' + feedback : curDec?.v ? 'is-' + curDec.v : ''}`}>
             <span className={`nb k-${cur?.kind || 'mod'} ${curDec?.v ? 'v-' + curDec.v : ''}`} aria-hidden="true">{curDec?.v === 'a' ? '✓' : curDec?.v === 'r' ? '✕' : curDec?.v === 'h' ? '?' : curIdx + 1 || '·'}</span>
             <div className="rb-info">
@@ -2101,9 +2237,18 @@ export default function App() {
                   {riskById.get(cur.id) && <span className="rk">⚠<span>{riskTag(riskById.get(cur.id)!)}</span></span>}
                   {curDec?.v && <span className="rb-dec">{t(VERDICT_SHORT[curDec.v])}{curDec.by ? ` · ${curDec.by}` : ''}</span>}
                   {persist.review && <span className="rb-unsaved" title={persist.review}>{t('未保存')}</span>}
+                  {askReviewer && (editName === null ? (
+                    <span className="rb-who">{t('以 {n} 的身份', { n: reviewer })}{' · '}<button type="button" className="link-btn" onClick={() => setEditName(prefs.reviewerName)}>{t('改名字')}</button></span>
+                  ) : (
+                    <span className="rb-who editing">
+                      <TextInput size="s" autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} aria-label={t('审阅人姓名')}
+                        onBlur={() => { if (editName.trim()) setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()) })); setEditName(null); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && editName.trim()) { setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()) })); setEditName(null); } if (e.key === 'Escape') setEditName(null); }} />
+                    </span>
+                  ))}
                 </span>
               ) : <span className="rb-where">{t('点文中任意一处修订开始审阅')}</span>}
-              {cur && <div className="rb-diff">{cur.kind === 'mod' ? <><del>{short(cur.before, 60)}</del><span className="arrow">→</span><ins>{short(cur.after, 60)}</ins></> : cur.kind === 'ins' ? <ins>{short(cur.after, 120)}</ins> : cur.kind === 'del' ? <del>{short(cur.before, 120)}</del> : cur.kind === 'fmt' ? <>{short(cur.before, 60)}<em>（{noteText(cur)}）</em></> : <>{short(cur.before, 100)}<em>（{t('整段移动')}）</em></>}</div>}
+              {cur && <div className="rb-diff">{cur.desc?.k === 'rewrite' ? <><em>{noteText(cur)}</em> <del>{short(cur.before, 50)}</del><span className="arrow">→</span><ins>{short(cur.after, 50)}</ins></> : cur.kind === 'mod' ? <><del>{short(cur.before, 60)}</del><span className="arrow">→</span><ins>{short(cur.after, 60)}</ins></> : cur.kind === 'ins' ? <ins>{short(cur.after, 120)}</ins> : cur.kind === 'del' ? <del>{short(cur.before, 120)}</del> : cur.kind === 'fmt' ? <>{short(cur.before, 60)}<em>（{noteText(cur)}）</em></> : <>{short(cur.before, 100)}<em>（{t('整段移动')}）</em></>}</div>}
               {cur && activeTh && hints.get(cur.id) && !curCm && <HintLine hint={hints.get(cur.id)!} th={activeTh} onReuse={(v) => decide(cur.id, v)} />}
               <label className="rb-note">
                 <input id="note-input" ref={noteRef} disabled={!cur} value={cur ? decisions[cur.id]?.note || '' : ''} placeholder={t('备注（可选），会写进 Word 批注')}
@@ -2116,6 +2261,8 @@ export default function App() {
               <button className="btn red" disabled={!cur} onClick={() => decide(selCid, 'r')} title={`${t('拒绝')} · R`}>{t('拒绝')}<Kbd>R</Kbd></button>
               <button className="btn hold" disabled={!cur} onClick={() => decide(selCid, 'h')} title={`${isEn() ? 'Keep open' : t('待议')} · H`}>{isEn() ? 'Keep open' : t('待议')}<Kbd>H</Kbd></button>
               <button className="btn primary" disabled={!cur} onClick={() => decide(selCid, 'a')} title={`${t('接受')} · A`}>{t('接受')}<Kbd>A</Kbd></button>
+              {/* 2.0 B5：收起按钮在按钮组最右，同一行（和组件库 ReviewBar 一致） */}
+              <button type="button" className="icon-btn rb-toggle" title={`${t('收起')} · Esc`} aria-label={t('收起审阅栏')} onClick={() => set('rbCollapsed')(true)}><I.IconCollapse /></button>
             </div>
             {(curCm || restCm > 0) && (
               <CommentHint th={curCm} more={(cur ? cmBy.get(cur.id)?.length || 1 : 1) - 1} rest={curCm ? 0 : restCm}
@@ -2157,8 +2304,10 @@ export default function App() {
       {hasInsp && inspOpen && <aside className={`insp ${narrow ? 'drawer' : ''}`} aria-label={t('检查器')}>{insp}</aside>}
       {hasInsp && inspOpen && narrow && <div className="drawer-scrim" onClick={() => setDrawer(false)} />}
 
-      <Popover anchor={gearRef} open={pop === 'settings'} onClose={closePop} title={t('比较设置')}>{compareSettings}</Popover>
-      <Popover anchor={scopeRef} open={pop === 'scope'} onClose={closePop} title={t('比较范围')} width={360} align="end">{scope && <ScopeBody scope={scope} />}</Popover>
+      {/* 2.0.0 设计评审 R2：工具栏和检查器底部打开同一个「比较选项」：上半比较范围，下半其它参数 */}
+      <Popover anchor={pop === 'scope' ? scopeRef : gearRef} open={pop === 'settings' || pop === 'scope'} onClose={closePop} title={t('比较选项')} width={360} align={pop === 'scope' ? 'end' : undefined}>
+        <div className="cmp-opts">{scope && isRichTab && <section className="cmp-scope"><h3 className="cmp-h">{t('比较范围')}</h3><ScopeBody scope={scope} /></section>}{compareSettings && <section className="cmp-params">{scope && isRichTab && <h3 className="cmp-h">{t('比较参数')}</h3>}{compareSettings}</section>}</div>
+      </Popover>
       <Popover anchor={moreRef} open={pop === 'more'} onClose={closePop} width={260} className="pop-menu" label={t('更多')}>
         <MenuItem icon={<I.IconCheck />} onClick={() => { closePop(); setBulkAsk('a'); }}>{t('全部接受…')}</MenuItem>
         <MenuItem icon={<I.IconX />} tone="danger" onClick={() => { closePop(); setBulkAsk('r'); }}>{t('全部拒绝…')}</MenuItem>
@@ -2167,6 +2316,36 @@ export default function App() {
         {reusable.length > 0 && <MenuItem icon={<I.IconClock />} onClick={() => { closePop(); setReuseAsk(true); }}>{t('沿用上轮结论…（{n} 处）', { n: reusable.length })}</MenuItem>}
         {!activeTh && A && B && A.file.path && B.file.path && <MenuItem icon={<I.IconPlusDoc />} onClick={() => { closePop(); saveAsThread(); }}>{t('存为往来稿')}</MenuItem>}
       </Popover>
+      {saveAsk && (
+        <Modal title={t('存为往来稿')} className="save-th" onClose={() => setSaveAsk(null)}
+          footer={<><button type="button" className="btn" onClick={() => setSaveAsk(null)}>{t('取消')}</button><button type="button" className="btn primary" disabled={!saveAsk.name.trim()} onClick={() => { const x = saveAsk; setSaveAsk(null); x.run({ name: x.name.trim(), oursA: x.oursA }); }}>{t('存为往来稿')}</button></>}>
+          <label className="fld"><b>{t('名称')}</b><TextInput autoFocus value={saveAsk.name} onChange={(e) => setSaveAsk({ ...saveAsk, name: e.target.value })} aria-label={t('往来稿名称')}
+            onKeyDown={(e) => { if (e.key === 'Enter' && saveAsk.name.trim()) { const x = saveAsk; setSaveAsk(null); x.run({ name: x.name.trim(), oursA: x.oursA }); } }} /></label>
+          <div className="fld"><b>{t('谁是我方')}</b>
+            <Seg full value={saveAsk.oursA ? 'a' : 'b'} onChange={(v) => setSaveAsk({ ...saveAsk, oursA: v === 'a' })} options={[['a', t('原始文档')], ['b', t('修改后文档')]]} label={t('谁是我方')} />
+          </div>
+          {[saveAsk.a, saveAsk.b].map((n, i) => { const ours = (i === 0) === saveAsk.oursA; return (
+            <div key={i} className="ver-row static"><span className={`vn ${ours ? 'ours' : 'theirs'}`}>V{i + 1}</span><span className="sd">{ours ? t('我方') : t('对方')}</span><MidName name={n} /><span /></div>
+          ); })}
+        </Modal>
+      )}
+      {replaceAsk && (() => {
+        const th = libRef.current.threads.find((y) => y.id === replaceAsk.th.id) || replaceAsk.th;
+        const hit = th.rounds.filter((r) => r.a === replaceAsk.v.id || r.b === replaceAsk.v.id);
+        const vn = (id: string) => th.versions.find((y) => y.id === id)?.n ?? '?';
+        const decided = hit.reduce((n, r) => n + r.decided, 0);
+        return (
+          <Modal title={t('替换 V{n} 的文件？', { n: replaceAsk.v.n })} mood="think" onClose={() => setReplaceAsk(null)}
+            footer={<><button type="button" className="btn" onClick={() => setReplaceAsk(null)}>{t('取消')}</button><button type="button" className="btn danger-outline" onClick={doReplace}>{t('替换并清掉')}</button></>}>
+            <div className="file-row"><TypeTag type={replaceAsk.f.ext || 'docx'} /><MidName name={replaceAsk.f.name} /></div>
+            <ul className="replace-lines">
+              {hit.length ? hit.map((r) => <li key={r.a + r.b}>{t('V{a} → V{b}：已审 {d} / {n}', { a: vn(r.a), b: vn(r.b), d: r.decided, n: r.total })}</li>) : <li>{t('这一版还没比较过，没有要清掉的审阅')}</li>}
+              {hit.length > 0 && <li>{t('共 {n} 个决定会被清掉', { n: decided })}</li>}
+              <li>{t('编号、名称、我方 / 对方不变；替换后 10 秒内可以撤销')}</li>
+            </ul>
+          </Modal>
+        );
+      })()}
       {reuseAsk && (
         <Modal title={t('沿用上轮结论')} onClose={() => setReuseAsk(false)}
           footer={<><button type="button" className="btn" onClick={() => setReuseAsk(false)}>{t('取消')}</button><button type="button" className="btn primary" onClick={applyReuse}>{t('沿用 {n} 处', { n: reusable.length })}</button></>}>

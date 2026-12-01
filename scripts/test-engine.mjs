@@ -109,13 +109,11 @@ test('ignoreCase 打开后大小写差异不算变更', () => {
   assert.ok(S([p('Hello World')], [p('hello world')], { ignoreCase: false }).mod > 0);
 });
 
-test('一段换一段即使毫不相似也左右配对，而不是拆成删除+新增', () => {
+test('2.0 QA：一段换一段但毫不相似、也没有同条款号时，拆成删除 + 新增', () => {
   const r = diffDocs([p('原来这里写的是甲方负责运输')], [p('完全换了一句无关的话')], O());
-  assert.equal(r.rows.length, 1, '应当只有一行，左右对照');
-  assert.equal(r.rows[0].kind, 'modified');
-  assert.equal(r.stats.mod, 1);
-  assert.equal(r.stats.del, 0);
-  assert.equal(r.stats.ins, 0);
+  assert.equal(r.stats.mod, 0);
+  assert.equal(r.stats.del, 1);
+  assert.equal(r.stats.ins, 1);
 });
 
 test('未配对的段落按先删后增排序', () => {
@@ -426,4 +424,75 @@ test('1.9.1 忽略引号样式：直引号和弯引号（包括词中间的撇�
   assert.ok(diffDocs(a, b, { ...O(), normQuotes: false }).changes.length > 0);
   // 真正的文字修改照样报出来
   assert.ok(diffDocs([p("The Company's fee")], [p('The Supplier’s fee')], { ...O(), normQuotes: true }).changes.length > 0);
+});
+
+// ---------- 2.0 I1 条款配对 / F1 合并相邻差异 ----------
+const endCtx = [p('第九条 其他事项以双方书面约定为准。'), p('（以下无正文）')];
+test('2.0 I1 同号重写：条款号相同，相似度很低也配成一处修改', () => {
+  const a = [p('甲方'), p('1.1 乙方应按月运送设备并及时回收周转包装。'), p('1.2 甲方支付服务费用。'), ...endCtx];
+  const b = [p('甲方'), p('1.1 项目验收须由独立人员主持。评审环节应记录每个环节的时间、参与者与结论。评审发现的问题汇总后交由双方确认，确认完成后再归档评审材料。'), p('1.2 甲方支付服务费用。'), ...endCtx];
+  const r = diffDocs(a, b, O());
+  const row = r.rows.find((x) => x.ai === 1);
+  assert.equal(row.kind, 'modified');
+  assert.equal(row.bi, 1);
+});
+test('2.0 I1 同号但内容完全不同：仍配对，标整段改写，只算一处', () => {
+  const a = [p('序言'), p('第三条 保密义务适用于全部商业信息。'), p('结尾'), ...endCtx];
+  const b = [p('序言'), p('第三条 Payment shall be made within thirty days of invoice receipt by wire.'), p('结尾'), ...endCtx];
+  const r = diffDocs(a, b, O());
+  const row = r.rows.find((x) => x.ai === 1);
+  assert.equal(row.kind, 'modified');
+  assert.equal(row.rewrite, true);
+  const ch = r.changes.filter((c) => c.row === r.rows.indexOf(row));
+  assert.equal(ch.length, 1);
+  assert.equal(ch[0].desc?.k, 'rewrite');
+});
+test('2.0 I1 无号短句扩写：较短一段大部分落在较长一段里就配对', () => {
+  const a = [p('开头'), p('The supplier shall deliver the goods to the buyer on time.'), p('Another unrelated paragraph about warranties and liability caps here.'), ...endCtx];
+  const b = [p('开头'), p('Subject to clause 4 and any agreed extensions, the supplier shall deliver the goods, together with all manuals, certificates, spare parts and packaging documentation reasonably requested in writing, to the buyer at the designated warehouse on time and in full, and shall notify the buyer of any expected delay without undue delay.'), p('Another unrelated paragraph about warranties and liability caps here.'), ...endCtx];
+  const r = diffDocs(a, b, O());
+  const row = r.rows.find((x) => x.ai === 1);
+  assert.equal(row.kind, 'modified');
+});
+test('2.0 I1 两条都无号且无关：不配对', () => {
+  const a = [p('开头'), p('苹果香蕉橘子葡萄西瓜'), p('A'), p('结尾一'), ...endCtx];
+  const b = [p('开头'), p('火车飞机轮船汽车单车'), p('B'), p('结尾一'), ...endCtx];
+  const r = diffDocs(a, b, O());
+  assert.ok(r.rows.some((x) => x.kind === 'removed' && x.ai === 1));
+  assert.ok(r.rows.some((x) => x.kind === 'added' && x.bi === 1));
+});
+test('2.0 F1 只隔空白的连续新增合成一处', () => {
+  const r = diffDocs(linesToBlocks('讨论 Q3 预算'), linesToBlocks('讨论 Q3 预算与 Q4 规划'), O({ ignoreWhitespace: true }));
+  assert.equal(r.changes.length, 1);
+  assert.equal(r.changes[0].kind, 'ins');
+  const r2 = diffDocs([p('甲 乙 丙')], [p('甲 新 乙 改 丙')], O({ ignoreWhitespace: true }));
+  assert.equal(r2.changes.length, 2, '隔了字的不合并');
+});
+
+// ---------- 2.0 QA 回归 ----------
+const sand = (x) => [p('Intro paragraph stays here.'), x, p('Closing paragraph stays here.')];
+test('QA I1 无号无关的一删一增不配对', () => {
+  const r = diffDocs(sand(p('Apples oranges apricots bananas peaches berries plums grapes.')), sand(p('Trains boats airplanes trucks cars helicopters carts wagons.')), O());
+  assert.deepEqual(r.changes.map((c) => c.kind).sort(), ['del', 'ins']);
+});
+test('QA I1 同一自动编号、6 个词零共同词：配对并标整段改写', () => {
+  const li = (t) => ({ kind: 'li', list: 'ol', marker: '3.', runs: [{ t }] });
+  const r = diffDocs(sand(li('alpha beta gamma delta epsilon zeta')), sand(li('one two three four five six')), O());
+  assert.equal(r.changes.length, 1); assert.equal(r.changes[0].desc?.k, 'rewrite');
+});
+test('QA I1 一删一增但同条款号仍配对', () => {
+  const r = diffDocs(sand(p('1.1 甲方负责场地。')), sand(p('1.1 Supplier shall provide all venues and staff.')), O());
+  assert.equal(r.changes.length, 1);
+});
+test('QA F1 修改 + 新增只隔空格不合并', () => {
+  const r = diffDocs([p('Scope includes alpha alpha and remains in effect.')], [p('Scope includes alpha beta beta and remains in effect.')], O({ ignoreWhitespace: true }));
+  assert.equal(r.changes.length, 2);
+});
+test('QA F1 保留的逗号隔开两处变化', () => {
+  const r = diffDocs([p('Total 100,USD due.')], [p('Total 200,EUR due.')], O());
+  assert.equal(r.changes.length, 2);
+});
+test('QA F1 中文整词替换仍是一处', () => {
+  const r = diffDocs([p('服务期限为十二个月。')], [p('服务期限为二十四个月。')], O());
+  assert.equal(r.changes.length, 1);
 });

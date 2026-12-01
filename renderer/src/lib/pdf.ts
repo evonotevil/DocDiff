@@ -227,7 +227,14 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
       blk.level = size >= median * 1.8 ? 1 : size >= median * 1.4 ? 2 : 3;
     } else if (allBold && text.length < 100 && ls.length === 1 && !m) {
       blk.kind = 'h'; blk.level = 4;
-    } else if (m) {
+    }
+    if (blk.kind === 'h') {
+      // 2.0 F11：推断出的标题字号封顶（纸面 px = sz × 1.3）：一级最大 22，其余 18，免得窄栏里大标题折行
+      const capPx = blk.level === 1 ? 22 : 18;
+      const capSz = Math.floor((capPx / 1.3) * 2) / 2; // 向下取整，保证 × 1.3 后不超过上限
+      blk.runs = blk.runs.map((r) => (r.sz && r.sz > capSz ? { ...r, sz: capSz } : r));
+    }
+    if (blk.kind !== 'h' && m) {
       blk.kind = 'li';
       blk.marker = /[\ue000-\uf8ff\u2022\u25cf]/.test(m[1]) ? '•' : m[1];
       blk.list = /\d|[a-zA-Z一二三四五六七八九十]/.test(m[1]) ? 'ol' : 'ul';

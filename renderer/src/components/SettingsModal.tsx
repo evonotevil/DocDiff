@@ -207,15 +207,15 @@ export function SettingsModal({ v, set, onClose, upd, initialTab = 'general', sa
   const [tab, setTab] = useState<Tab>(initialTab);
   const [resetDone, setResetDone] = useState(false);
   const tabs: [Tab, string, React.ReactNode][] = [
-    ['general', t('通用'), <I.IconGear key="g" />], ['review', t('审阅'), <I.IconOk key="r" />], ['files', isEn() ? 'Redlines' : t('审阅稿与定稿'), <I.IconExport key="f" />], ['risk', t('风险'), <I.IconWarn key="w" />],
-    ['keys', t('快捷键'), <I.IconKeyboard key="k" />], ['storage', t('存储'), <I.IconCopy key="s" />], ['about', isEn() ? 'About' : t('关于与更新'), <I.IconDownload key="a" />],
+    ['general', t('通用'), <I.IconGear key="g" />], ['review', t('审阅'), <I.IconOk key="r" />], ['files', isEn() ? 'Redlines' : t('审阅稿与定稿'), <I.IconFileCheck key="f" />], ['risk', t('需要留意'), <I.IconWarn key="w" />],
+    ['keys', t('快捷键'), <I.IconKeyboard key="k" />], ['storage', t('存储'), <I.IconStorage key="s" />], ['about', isEn() ? 'About' : t('关于与更新'), <I.IconRefresh key="a" />],
   ];
   return (
     <Modal title={t('设置')} onClose={onClose} className="settings-modal">
       <div className="set-grid">
         <div className="set-tabs" role="tablist" aria-orientation="vertical">
           {tabs.map(([k, label, icon]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{icon}<span>{label}</span></button>
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} autoFocus={k === initialTab} tabIndex={tab === k ? 0 : -1} onClick={(e) => { setTab(k); e.currentTarget.focus(); }}>{icon}<span>{label}</span></button>
           ))}
         </div>
         <div className="set-pane" role="tabpanel">

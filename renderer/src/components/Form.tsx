@@ -8,7 +8,8 @@ import { Popover } from './Popover';
  * 和 DocDiff 不是一套。原生元素只允许出现在这个文件里，并且外观全部由这里的样式画（scripts/check-native-controls.mjs 检查）。
  */
 
-export type SelectOption<T> = { value: T; label: React.ReactNode; /** 首字母跳转、读屏用的纯文字 */ text?: string; disabled?: boolean };
+export type SelectOption<T> = { value: T; label: React.ReactNode; /** 首字母跳转、读屏用的纯文字 */ text?: string; disabled?: boolean;
+  /** 2.0 C3：收起时触发器里显示的简短写法（不写就用 label） */ short?: React.ReactNode };
 
 /** 下拉选择（组件 Select + SelectOption）：触发器 M 36 / S 30；展开 = 无标题 Popover，在下方 8px，宽 = 触发器宽、最少 160 */
 export function Select<T extends string | number>({ value, options, onChange, size = 'm', label, disabled, className = '', title, minWidth = 160 }: {
@@ -53,7 +54,7 @@ export function Select<T extends string | number>({ value, options, onChange, si
         role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-label={label}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); show(); } }}>
-        <span className="sel-v">{cur ? cur.label : ''}</span>
+        <span className="sel-v">{cur ? cur.short ?? cur.label : ''}</span>
         {open ? <I.IconUp /> : <I.IconDown />}
       </button>
       <Popover anchor={btn} open={open} onClose={() => setOpen(false)} width={w} align="start" className="pop-menu sel-pop" label={label} noFocus>
@@ -136,7 +137,7 @@ export function Slider({ value, onChange, min = 0, max = 100, step = 1, label, v
 export function OptionCard({ checked, onSelect, title, children }: { checked: boolean; onSelect: () => void; title: React.ReactNode; children?: React.ReactNode }) {
   return (
     <button type="button" role="radio" aria-checked={checked} className={`opt-card ${checked ? 'on' : ''}`} onClick={onSelect}>
-      <span className="oc-r" aria-hidden="true" />
+      <span className="oc-r" aria-hidden="true">{checked && <I.IconCheck />}</span>
       <b>{title}</b>
       {children && <span className="oc-d">{children}</span>}
     </button>

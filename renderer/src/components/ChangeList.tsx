@@ -113,6 +113,7 @@ const DRow = React.memo(function DRow({ c, n, isSel, d, risk, onSel, hov, cms }:
       <span className="tx">
         {c.kind === 'fmt' ? (<><em>{noteText(c)}</em>{short(c.before, 60) || t('（段落）')}</>) :
          c.kind === 'move' ? (<><em>{t('整段换了位置')}</em>{short(c.before, 60)}</>) :
+         c.desc?.k === 'rewrite' ? (<><em>{noteText(c)}</em><del>{short(c.before, 24)}</del><span className="arrow">→</span><ins>{short(c.after, 24)}</ins></>) :
          c.kind === 'mod' ? (<><del>{short(c.before, 40)}</del><span className="arrow">→</span><ins>{short(c.after, 40)}</ins></>) :
          c.kind === 'del' ? <del>{short(c.before, 80)}</del> : <ins>{short(c.after, 80)}</ins>}
       </span>

@@ -932,5 +932,196 @@
         "usage": "对对待机的循环：呼吸、打盹、举放大镜。（1.9.1 收进变量）"
       }
     ]
+  },
+  "textStyle": {
+    "UI/display": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "32px",
+        "fontWeight": 900,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/title": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "22px",
+        "fontWeight": 900,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/heading": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "20px",
+        "fontWeight": 900,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/card-title": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "18px",
+        "fontWeight": 900,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/button": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "15px",
+        "fontWeight": 800,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/body-strong": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "15px",
+        "fontWeight": 700,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/number": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "15px",
+        "fontWeight": 900,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/body": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "15px",
+        "fontWeight": 400,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/body-sm": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/bubble": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "14px",
+        "fontWeight": 700,
+        "fontFamily": "{type.family.cjk}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/section": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "13px",
+        "fontWeight": 800,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/button-sm": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "13px",
+        "fontWeight": 800,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/caption": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "13px",
+        "fontWeight": 700,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/number-sm": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "13px",
+        "fontWeight": 900,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/hint": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "13px",
+        "fontWeight": 400,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/group": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "12px",
+        "fontWeight": 800,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/badge": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "12px",
+        "fontWeight": 900,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/meta": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "12px",
+        "fontWeight": 700,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "UI/hint-sm": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "12px",
+        "fontWeight": 400,
+        "fontFamily": "{type.family.round}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "Doc/doc": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "15px",
+        "fontWeight": 400,
+        "fontFamily": "{type.family.doc}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    },
+    "Doc/doc-heading": {
+      "$type": "typography",
+      "$value": {
+        "fontSize": "18px",
+        "fontWeight": 700,
+        "fontFamily": "{type.family.doc}"
+      },
+      "$description": "规范 5.0 文字样式（C11），代码按 --fs-* / 字重变量写，值一致"
+    }
   }
 }

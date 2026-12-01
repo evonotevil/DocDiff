@@ -1,4 +1,5 @@
 // 1.9.5：文档里已有的批注（方案「1.9.5 · 批注」）：作者标签、纸边批注标、批注卡片、检查器列表、审阅栏提示、内部批注确认。
+import { Fold } from './Fold';
 import React, { useMemo, useRef, useState } from 'react';
 import type { CmThread, Owner, CmGroup } from '../lib/comments';
 import { groupOf, GROUP_ORDER, anonymous } from '../lib/comments';
@@ -175,7 +176,7 @@ export function CommentList({ threads, sel, onSel, acts }: { threads: CmThread[]
       {groups.map(({ g, items }) => g === 'resolved' ? (
         <div className="dgroup" key={g}>
           <div className="cm-fold"><span>{t('对方已解决 {n} 条', { n: items.length })}</span><button type="button" className="link-btn" onClick={() => setShowDone(!showDone)} aria-expanded={showDone}>{t(showDone ? '收起' : '展开')}</button></div>
-          {showDone && items.map(row)}
+          <Fold open={showDone}>{items.map(row)}</Fold>
         </div>
       ) : (
         <div className="dgroup" key={g}>

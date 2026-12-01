@@ -21,7 +21,14 @@ function stats(d: DocModel) {
   };
 }
 
-export function DetailsView({ A, B }: { A: DocModel; B: DocModel }) {
+/** 2.0 F10：Word / TXT 的页数用图像模式在本机排出的页数；还没排版时提示去图像看 */
+function pagesText(d: DocModel, laid?: number): string {
+  if (d.pageCount && d.type === 'pdf') return String(d.pageCount);
+  if (d.type === 'docx' || d.type === 'txt') return laid ? t('约 {n} 页（本机排版）', { n: laid }) : t('打开图像后可见');
+  return d.pageCount ? String(d.pageCount) : tMeta('未知');
+}
+
+export function DetailsView({ A, B, laidA, laidB }: { A: DocModel; B: DocModel; laidA?: number; laidB?: number }) {
   const sections: [string, [string, string, string, boolean?][]][] = [];
   sections.push([t('文件'), [
     [tMeta('文件名'), A.file.name, B.file.name],
@@ -34,7 +41,7 @@ export function DetailsView({ A, B }: { A: DocModel; B: DocModel }) {
   ]]);
   const sa = stats(A), sb = stats(B);
   sections.push([t('内容统计'), [
-    [tMeta('页数'), A.pageCount ? String(A.pageCount) : A.type === 'txt' ? '—' : tMeta('未知'), B.pageCount ? String(B.pageCount) : B.type === 'txt' ? '—' : tMeta('未知')],
+    [tMeta('页数'), pagesText(A, laidA), pagesText(B, laidB)],
     ...Object.keys(sa).map((k) => [tMeta(k), (sa as any)[k], (sb as any)[k]] as [string, string, string]),
   ]]);
   const keys = [...new Set([...Object.keys(A.meta), ...Object.keys(B.meta)])];

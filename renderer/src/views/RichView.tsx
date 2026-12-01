@@ -116,7 +116,7 @@ function lineRectAt(span: HTMLElement, y?: number): DOMRect | null {
   return rs.find((r) => y >= r.top - 2 && y <= r.bottom + 2) || rs.reduce((a, b) => (Math.abs(a.top - y) < Math.abs(b.top - y) ? a : b));
 }
 
-export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel, hideUnchanged, cm, cmOpen, jumpTo }: { A: DocModel; B: DocModel; res: DiffResult; selCid: number | null; onSel: (id: number) => void; hideUnchanged: boolean;
+export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel, hideUnchanged, cm, cmOpen, jumpTo, toolsSlot }: { A: DocModel; B: DocModel; res: DiffResult; selCid: number | null; onSel: (id: number) => void; hideUnchanged: boolean; toolsSlot?: (el: HTMLElement | null) => void;
   /** 1.9.5：批注（每行的批注标和点线）、打开着的批注、要跳到的行（检查器里点了没有修订的批注） */
   cm?: Map<number, CmRowView>; cmOpen?: string | null; jumpTo?: { row: number; n: number } | null }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -432,8 +432,9 @@ export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel,
       <div className="scroll" ref={ref} onClick={onClick} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         <div className={`rich doc chunked`} ref={richRef}>
           <div className="rich-head">
-            <div className="colhead"><span className={`badge ${A.type}`}>{A.type.toUpperCase()}</span>{A.file.name}</div>
-            <div className="colhead"><span className={`badge ${B.type}`}>{B.type.toUpperCase()}</span>{B.file.name}</div>
+            {/* 2.0.0 打磨 L1：文件标签和「只看变化」开关同一行，整行吸顶 */}
+            <div className="colhead"><span className={`badge ${A.type}`}>{A.type.toUpperCase()}</span><span className="nm" title={A.file.name}>{A.file.name}</span></div>
+            <div className="colhead"><span className={`badge ${B.type}`}>{B.type.toUpperCase()}</span><span className="nm" title={B.file.name}>{B.file.name}</span><span className="rh-tools" ref={toolsSlot} /></div>
           </div>
           {chunks.map((c, ci) => isMounted(ci, c)
             ? <div key={'c' + bOf(c)} className="rich-chunk" data-chunk={ci} ref={(el) => { if (el) chunkEls.current.set(ci, el); else chunkEls.current.delete(ci); }}>{c.items.map(({ it, vi }) => renderItem(it, vi))}</div>

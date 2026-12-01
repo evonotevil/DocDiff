@@ -69,12 +69,14 @@ function VerOpt({ v }: { v: ThreadVersion }) {
 }
 export const verName = (v: ThreadVersion) => (v.label ? `V${v.n} · ${v.label}` : `V${v.n}`);
 
-export function VersionChip({ th, a, b, tpl, progress, onPick, onAdd, onRename, onDropFiles, onLabel, onDeleteVersion }: {
+export function VersionChip({ th, a, b, tpl, progress, onPick, onAdd, onRename, onDropFiles, onLabel, onDeleteVersion, onSide, onReplace, onReview }: {
   th: Thread; a: string; b: string; tpl?: Template | null;
   progress: (v: ThreadVersion) => string;
   onPick: (a: ThreadVersion, b: ThreadVersion) => void; onAdd: () => void; onRename: (n: string) => void;
   /** 1.9.1：给一版起名（空 = 去掉名称）、删除一版 */
   onLabel: (v: ThreadVersion, label: string) => void; onDeleteVersion: (v: ThreadVersion) => void;
+  /** 2.0 I3：改成我方 / 对方、替换文件、点进度进修订审阅 */
+  onSide: (v: ThreadVersion, side: Side) => void; onReplace: (v: ThreadVersion) => void; onReview: (a: ThreadVersion, b: ThreadVersion) => void;
   /** 1.8：把新版本直接拖到版本片或弹出层上 */
   onDropFiles: (f: FileInfo[]) => void;
 }) {
@@ -142,14 +144,17 @@ export function VersionChip({ th, a, b, tpl, progress, onPick, onAdd, onRename, 
               }
               return (
                 <div key={v.id} className={`ver-item ${menuFor === v.id ? 'menu' : ''}`}>
-                  <button type="button" className={`ver-row ${cur ? 'on' : ''} ${v.id === a ? 'base' : ''}`} disabled={i === 0}
-                    title={[v.label ? v.file.name : '', i === 0 ? t('第一版') : t('和上一版（V{n}）比较', { n: th.versions[i - 1].n })].filter(Boolean).join('\n')}
+                  {/* 2.0 I3：V1 不再整行置灰——正常颜色，行尾写「第一版」，点它没有反应（没有上一版） */}
+                  <button type="button" className={`ver-row ${cur ? 'on' : ''} ${v.id === a ? 'base' : ''} ${i === 0 ? 'first' : ''}`} aria-disabled={i === 0 || undefined}
+                    title={[v.label ? v.file.name : '', i === 0 ? '' : t('和上一版（V{n}）比较', { n: th.versions[i - 1].n })].filter(Boolean).join('\n') || undefined}
                     onClick={() => { if (i > 0) { setOpen(false); onPick(th.versions[i - 1], v); } }}>
                     <span className={`vn ${v.side}`}>V{v.n}</span>
                     <span className="sd">{sideLabel(v.side)}</span>
                     {v.label ? <span className="fn lbl">{v.label}</span> : <MidName name={v.file.name} />}
-                    <span className="pg">{i > 0 ? progress(v) : md(v.added)}</span>
+                    {i === 0 && <span className="pg">{t('第一版')}</span>}
                   </button>
+                  {/* 往来稿的“进修订审阅继续审”：点这一行的进度才进修订审阅 */}
+                  {i > 0 && <button type="button" className="ver-prog" title={t('进修订审阅继续审')} onClick={() => { setOpen(false); onReview(th.versions[i - 1], v); }}>{progress(v)}</button>}
                   <button type="button" className="ibtn sm ver-more" aria-label={t('V{n} 的更多操作', { n: v.n })} title={t('更多')} aria-expanded={menuFor === v.id}
                     ref={(el) => { if (el) moreRefs.current.set(v.id, el); else moreRefs.current.delete(v.id); }}
                     onClick={(e) => { menuAnchor.current = e.currentTarget; setMenuFor(menuFor === v.id ? null : v.id); }}><I.IconMore /></button>
@@ -163,6 +168,8 @@ export function VersionChip({ th, a, b, tpl, progress, onPick, onAdd, onRename, 
               return (
                 <Popover anchor={menuAnchor as React.RefObject<HTMLElement>} open onClose={() => setMenuFor(null)} width={260} className="pop-menu" label={t('V{n} 的更多操作', { n: v.n })}>
                   <MenuItem icon={<I.IconEdit />} onClick={() => { setMenuFor(null); setLabelEdit({ id: v.id, v: v.label || '' }); }}>{t('起名…')}</MenuItem>
+                  <MenuItem icon={<I.IconSwap />} onClick={() => { setMenuFor(null); onSide(v, v.side === 'ours' ? 'theirs' : 'ours'); }}>{v.side === 'ours' ? t('改成对方') : t('改成我方')}</MenuItem>
+                  <MenuItem icon={<I.IconUpload />} onClick={() => { setMenuFor(null); setOpen(false); onReplace(v); }}>{t('替换文件…')}</MenuItem>
                   <MenuItem icon={<I.IconX />} tone="danger" disabled={few} title={few ? t('至少要留两版才能比较。整份不要了，可以在首页删除往来稿。') : undefined}
                     onClick={() => { if (few) return; setMenuFor(null); onDeleteVersion(v); }}>{t('删除这一版')}</MenuItem>
                 </Popover>
@@ -183,13 +190,13 @@ export function VersionChip({ th, a, b, tpl, progress, onPick, onAdd, onRename, 
           <div className="ver-pick">
             <Select size="s" className="vp" label={t('原始版本')} value={pa} minWidth={260} title={fullName(pa)}
               onChange={(id) => { setPa(id); const na = th.versions.find((v) => v.id === id)!.n; if ((th.versions.find((v) => v.id === pb)?.n || 0) <= na) setPb(th.versions.find((v) => v.n > na)?.id || pb); }}
-              options={th.versions.slice(0, -1).map((v) => ({ value: v.id, label: <VerOpt v={v} />, text: `V${v.n}` }))} />
+              options={th.versions.slice(0, -1).map((v) => ({ value: v.id, label: <VerOpt v={v} />, short: `V${v.n} · ${sideLabel(v.side)}`, text: `V${v.n}` }))} />
             <span className="arr" aria-hidden="true">→</span>
             <Select size="s" className="vp" label={t('修改后版本')} value={pb} minWidth={260} title={fullName(pb)} onChange={setPb}
-              options={th.versions.filter((v) => v.n > (th.versions.find((x) => x.id === pa)?.n || 0)).map((v) => ({ value: v.id, label: <VerOpt v={v} />, text: `V${v.n}` }))} />
-            <button type="button" className="btn sm" disabled={pa === a && pb === b} onClick={() => { const x = th.versions.find((v) => v.id === pa), y = th.versions.find((v) => v.id === pb); if (x && y) { setOpen(false); onPick(x, y); } }}>{t('比较')}</button>
+              options={th.versions.filter((v) => v.n > (th.versions.find((x) => x.id === pa)?.n || 0)).map((v) => ({ value: v.id, label: <VerOpt v={v} />, short: `V${v.n} · ${sideLabel(v.side)}`, text: `V${v.n}` }))} />
+            {!(pa === a && pb === b) && <button type="button" className="btn sm" onClick={() => { const x = th.versions.find((v) => v.id === pa), y = th.versions.find((v) => v.id === pb); if (x && y) { setOpen(false); onPick(x, y); } }}>{t('比较')}</button>}
           </div>
-          <p className="cap">{t('点一版就和它的上一版比较 · 也可以把新版本拖到这里')}</p>
+          <p className="cap">{t('点一版和上一版比较；V1 用上面的下拉选。')}</p>
           <div className="acts"><button type="button" className="btn sm" onClick={() => { setOpen(false); onAdd(); }}><I.IconUpload />{t('加入新版本…')}</button></div>
           </>}
         </div>

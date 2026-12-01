@@ -14,29 +14,38 @@ export type Filter = 'all' | ChangeKind | 'risk' | 'cm';
  * 筛选片（规范 3.0）：检查器里唯一的筛选入口，同时就是“差异概览”的计数。
  * 一次只选一个；再点一次已选的回到“全部”。数量为 0 的类别不出现。
  */
-export function FilterChips({ stats, risks, comments = 0, value, onChange }: { stats: Record<ChangeKind, number>; risks: number; /** 1.9.5：「批注 N」，0 不显示 */ comments?: number; value: Filter; onChange: (f: Filter) => void }) {
+export function FilterChips({ stats, risks, comments = 0, value, onChange, riskOn = false, onRisk }: { stats: Record<ChangeKind, number>; risks: number; /** 1.9.5：「批注 N」，0 不显示 */ comments?: number; value: Filter; onChange: (f: Filter) => void; riskOn?: boolean; onRisk?: (v: boolean) => void }) {
+  // 2.0.0 打磨 L2：第 1 行「全部 + 类型」（色点 + 数字，悬停写名称），第 2 行标记（需要留意、批注）；「需要留意」可以和类型叠加
   const total = KIND_ORDER.reduce((n, k) => n + (stats[k] || 0), 0);
   const pick = (f: Filter) => onChange(value === f ? 'all' : f);
+  const allOn = (value === 'all' || value === 'risk') && !riskOn;
   return (
-    <div className="chips" role="group" aria-label={t('按类型筛选')}>
-      <button type="button" className={`fchip ${value === 'all' ? 'on' : ''}`} aria-pressed={value === 'all'} onClick={() => onChange('all')}>{t('全部')}<span className="c">{total}</span></button>
-      {KIND_ORDER.filter((k) => stats[k]).map((k) => (
-        <button key={k} type="button" className={`fchip ${value === k ? 'on' : ''}`} aria-pressed={value === k} onClick={() => pick(k)}
-          title={t('{k}：{h}。点一下只看这一类', { k: t(KIND_NAME[k]), h: t(KIND_HINT[k]) })}>
-          <span className={`fdot k-${k}`} aria-hidden="true" />{t(KIND_NAME[k])}<span className="c">{stats[k]}</span>
-        </button>
-      ))}
-      {risks > 0 && (
-        <button type="button" className={`fchip warn ${value === 'risk' ? 'on' : ''}`} aria-pressed={value === 'risk'} onClick={() => pick('risk')}
-          title={t('命中金额、期限、关键词规则的差异')}>
-          <span className="fwarn" aria-hidden="true">⚠</span>{t('需要留意')}<span className="c">{risks}</span>
-        </button>
-      )}
-      {comments > 0 && (
-        <button type="button" className={`fchip cm ${value === 'cm' ? 'on' : ''}`} aria-pressed={value === 'cm'} onClick={() => pick('cm')}
-          title={t('文档里已有的批注：对方没解决的和我方的。点一下只看批注')}>
-          <I.IconComment size={14} />{t('批注')}<span className="c">{comments}</span>
-        </button>
+    <div className="chips two-row">
+      <div className="chips-row" role="group" aria-label={t('按类型筛选')}>
+        <button type="button" className={`fchip ${allOn ? 'on' : ''}`} aria-pressed={allOn} onClick={() => { onChange('all'); onRisk?.(false); }}>{t('全部')}<span className="c">{total}</span></button>
+        {KIND_ORDER.filter((k) => stats[k]).map((k) => (
+          <button key={k} type="button" className={`fchip kind ${value === k ? 'on' : ''}`} aria-pressed={value === k} onClick={() => pick(k)}
+            aria-label={t('{k} {n} 处', { k: t(KIND_NAME[k]), n: stats[k] })}
+            title={t('{k}：{h}。点一下只看这一类', { k: t(KIND_NAME[k]), h: t(KIND_HINT[k]) })}>
+            <span className={`fdot k-${k}`} aria-hidden="true" /><span className="c">{stats[k]}</span>
+          </button>
+        ))}
+      </div>
+      {(risks > 0 || comments > 0) && (
+        <div className="chips-row" role="group" aria-label={t('按标记筛选')}>
+          {risks > 0 && (
+            <button type="button" className={`fchip warn ${riskOn ? 'on' : ''}`} aria-pressed={riskOn} onClick={() => onRisk?.(!riskOn)}
+              title={t('命中金额、期限、关键词规则的差异；可以和上面的类型一起用')}>
+              <span className="fwarn" aria-hidden="true">⚠</span>{t('需要留意')}<span className="c">{risks}</span>
+            </button>
+          )}
+          {comments > 0 && (
+            <button type="button" className={`fchip cm ${value === 'cm' ? 'on' : ''}`} aria-pressed={value === 'cm'} onClick={() => { if (value !== 'cm') onRisk?.(false); pick('cm'); }}
+              title={t('文档里已有的批注：对方没解决的和我方的。点一下只看批注')}>
+              <I.IconComment size={14} />{t('批注')}<span className="c">{comments}</span>
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

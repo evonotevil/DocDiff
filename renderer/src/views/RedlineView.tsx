@@ -16,14 +16,16 @@ import { useSections, SecHead } from './sections';
 const STEP = 60;
 const CLS: Record<string, string> = { del: 'r-del', ins: 'r-ins', mdel: 'r-mdel', mins: 'r-mins' };
 
-export function RedlineView({ A, B, res, selCid, onSel, decisions, innerRef, cm, cmOpen, jumpTo }: {
+export function RedlineView({ A, B, res, selCid, onSel, decisions, innerRef, cm, cmOpen, jumpTo, onBlank }: {
   A: DocModel; B: DocModel; res: DiffResult; selCid: number | null; onSel: (id: number) => void;
   decisions: DecMap; innerRef: React.RefObject<HTMLDivElement>;
   /** 1.9.5：批注、打开着的批注、要跳到的行 */
   cm?: Map<number, CmRowView>; cmOpen?: string | null; jumpTo?: { row: number; n: number } | null;
+  /** 2.0 I2：点纸面上不是修订的地方（收起审阅栏） */
+  onBlank?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const secs = useSections(res);
+  const secs = useSections(res, (cid) => !!decisions[cid]?.v);
   // 分批挂载（1.7.4）：先挂前 STEP 段，之后每帧再挂一批，直到全文。一次挂完整篇时，十几页 PDF 的渲染 + 排版是一个 0.4 秒以上的整块任务。
   // 跳到还没挂上的段落时，直接挂到那一段之后。
   const [limit0, setLimit] = useState(STEP);
@@ -49,6 +51,7 @@ export function RedlineView({ A, B, res, selCid, onSel, decisions, innerRef, cm,
   const onClick = (e: React.MouseEvent) => {
     const el = (e.target as HTMLElement).closest('[data-cid]') as HTMLElement | null;
     if (el?.dataset.cid) onSel(Number(el.dataset.cid));
+    else if (!(e.target as HTMLElement).closest('button, a, input, textarea, .cm-pin, .sec-head')) onBlank?.();
   };
   return (
     <div className="scroll" ref={ref} onClick={onClick}>
