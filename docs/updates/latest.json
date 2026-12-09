@@ -1,12 +1,12 @@
 {
-  "version": "2.0.0",
-  "pubDate": "2026-12-01",
-  "notes": "· 往来稿记住每一版，并可从版本链进入修订审阅。\n· 审阅稿会按我方 / 对方自动设置修订作者和提示。\n· 条款号识别、整段改写和相邻差异合并更准确。\n· 修订审阅、筛选、变更地图和比较选项更顺手。",
+  "version": "2.0.1",
+  "pubDate": "2026-12-09",
+  "notes": "· 可填写 PDF 的文本框、下拉框、勾选框和单选状态现在也参与富文本和纯文本比较。\n· 比较范围会显示表单字段数量。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-2.0.0-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-2.0.0-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-Setup-2.0.0.exe",
-    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.0/DocDiff-2.0.0-win-x64.zip",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.0"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-2.0.1-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-2.0.1-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-Setup-2.0.1.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-2.0.1-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.1"
   }
 }
