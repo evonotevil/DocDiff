@@ -76,6 +76,8 @@ export interface DocModel {
   pdfPassword?: string;
   /** 有些文字没能读出来（字体解析失败、没有字符映射）；这些内容不参与比较 */
   readIssues?: ReadIssues;
+  /** 2.0.1：可填写 PDF 里读进正文的表单字段数（填了值的 + 勾选框） */
+  formFields?: number;
   /** 正文以外的区段；blocks 仍然只有正文（图像 / OCR / 文件详情都按正文工作） */
   secBlocks?: { header: Block[]; footer: Block[]; footnote: Block[] };
   /** 区段识别情况，用来写“比较范围” */

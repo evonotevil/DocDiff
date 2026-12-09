@@ -36,10 +36,42 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
   const issues: ReadIssue[] = [];
   const issueSeen = new Set<string>();
   let issueRuns = 0;
+  let formFields = 0;
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     try { pageH[p] = page.getViewport({ scale: 1 }).height; } catch { pageH[p] = 842; }
     const tc = await page.getTextContent();
+    // 2.0.1：可填写 PDF 的表单字段不在页面正文里，getTextContent 读不到，图像模式却会画出来。
+    // 把填了的值（和勾选框）按字段在页面上的位置插回正文，和旁边的标签进同一行 / 同一段。
+    try {
+      const ann = await page.getAnnotations({ intent: 'display' });
+      const items = tc.items as any[];
+      const tol = 4;
+      for (const a of ann as any[]) {
+        if (a.subtype !== 'Widget' || a.hidden || !a.rect) continue;
+        let str = '';
+        if (a.checkBox) str = a.fieldValue && a.fieldValue !== 'Off' && a.fieldValue === (a.exportValue ?? a.fieldValue) ? '☑' : '☐';
+        else if (a.radioButton) { if (a.fieldValue && a.fieldValue === a.buttonValue) str = '◉'; else continue; }
+        else if (a.fieldType === 'Tx' || a.fieldType === 'Ch') { const v = Array.isArray(a.fieldValue) ? a.fieldValue.join(', ') : a.fieldValue; str = String(v ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim(); }
+        if (!str) continue;
+        formFields++;
+        const [x1, y1, x2, y2] = a.rect as number[];
+        const h = Math.abs(y2 - y1);
+        const size = Math.max(6, Math.min(12, h * 0.7));
+        const x = Math.min(x1, x2), y = Math.min(y1, y2) + Math.max(0, (h - size) / 2);
+        // 插到同一行、在它左边的最后一个字后面；没有同行的就按纵向位置插
+        let at = -1;
+        for (let i = 0; i < items.length; i++) { const it = items[i]; if (!it.transform || !it.str || it._form) continue; const iy = it.transform[5], ix = it.transform[4]; if (Math.abs(iy - y) < Math.max(tol, size * 0.6) && ix <= x) at = i; }
+        const label = at >= 0 ? items[at] : null;
+        if (at < 0) { at = items.findIndex((it) => it.transform && it.str && it.transform[5] < y - tol) - 1; if (at < -1) at = items.length - 1; }
+        // 字号、字体沿用同一行的标签（没有就用正文常见字号），免得改变整页的正文字号判断、标题级别
+        const ref = label || items.find((it) => it.transform && it.str && !it._form);
+        const rs = ref ? Math.hypot(ref.transform[2], ref.transform[3]) || Math.hypot(ref.transform[0], ref.transform[1]) : size;
+        const ry = label ? label.transform[5] : y;
+        const synth = { _form: true, str, dir: 'ltr', width: Math.abs(x2 - x1), height: rs, transform: [rs, 0, 0, rs, x, ry], fontName: ref?.fontName || '', hasEOL: false };
+        items.splice(at + 1, 0, synth);
+      }
+    } catch {}
     // 读取检查（1.7.4）：页面里画了字、但字体没能解析的，记下来。
     // 这些字既提取不到文字，也画不到图上；不检查的话，两边都缺同一段时会得出“没有差异”。
     try {
@@ -106,7 +138,9 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
       } else {
         const gap = x - (cur!._end ?? x);
         const prev = cur!.text;
-        if (gap > size * 1.5) { cur!.runs.push({ t: '\t' }); cur!.text += '\t'; cur!.cols = true; }
+        // 2.0.1：表单字段的值跟在标签后面，按一个空格连上，不当成表格的另一列
+        if (it._form) { if (!/\s$/.test(prev)) { cur!.runs.push({ t: ' ' }); cur!.text += ' '; } }
+        else if (gap > size * 1.5) { cur!.runs.push({ t: '\t' }); cur!.text += '\t'; cur!.cols = true; }
         else if (gap > size * 0.18 && !/\s$/.test(prev) && !/^\s/.test(str) && !(CJK.test(prev.slice(-1)) && CJK.test(str[0]))) {
           cur!.runs.push({ ...run, t: ' ' });
           cur!.text += ' ';
@@ -294,6 +328,7 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
   const multi = nPages >= 2;
   return {
     file, type: 'pdf', blocks, meta, pageCount, pdfPassword: password,
+    formFields: formFields || undefined,
     readIssues: issues.length ? { pages: [...new Set(issues.map((x) => x.page))], runs: issueRuns, kinds: [...new Set(issues.map((x) => x.kind))], detail: issues[0].detail } : undefined,
     secBlocks: { header, footer, footnote: notes },
     secInfo: {

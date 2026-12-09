@@ -30,6 +30,7 @@ export function scopeInfo(A: DocModel, B: DocModel, o: DiffOptions, res: DiffRes
   if (found('header')) compared.push(t('页眉'));
   if (found('footer')) compared.push(t('页脚'));
   if (found('footnote')) compared.push(t('脚注'));
+  { const n = Math.max(...both.map((d) => d.formFields || 0)); if (n) compared.push(t('表单填写内容（{n} 个字段）', { n })); }
 
   const notCompared: string[] = [];
   const comments = Math.max(...both.map((d) => parseInt(d.meta['批注数量'] || '0', 10) || 0));

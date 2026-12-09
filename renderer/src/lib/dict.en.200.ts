@@ -59,4 +59,5 @@ export const EN_200: Record<string, string> = {
   '按标记筛选': 'Filter by flag',
   '{k} {n} 处': '{k}: {n}',
   '命中金额、期限、关键词规则的差异；可以和上面的类型一起用': 'Changes that hit amount, deadline or keyword rules; can be combined with a type above',
+  '表单填写内容（{n} 个字段）': 'Form field entries ({n} fields)',
 };
