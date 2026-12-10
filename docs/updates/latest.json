@@ -1,12 +1,12 @@
 {
-  "version": "2.0.1",
-  "pubDate": "2026-12-09",
-  "notes": "· 可填写 PDF 的文本框、下拉框、勾选框和单选状态现在也参与富文本和纯文本比较。\n· 比较范围会显示表单字段数量。",
+  "version": "2.0.2",
+  "pubDate": "2026-12-10",
+  "notes": "· 给往来稿版本起名时，输入框现在完整显示，中文输入也不会错乱。\n· 设计规范更新到 5.1，设计稿和代码共用同一套颜色、尺寸与自动检查。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-2.0.1-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-2.0.1-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-Setup-2.0.1.exe",
-    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.1/DocDiff-2.0.1-win-x64.zip",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.1"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-2.0.2-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-2.0.2-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-Setup-2.0.2.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-2.0.2-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.2"
   }
 }
