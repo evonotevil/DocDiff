@@ -1,7 +1,7 @@
 {
   "name": "docdiff",
   "productName": "DocDiff",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "DocDiff — 本地离线文档比对（Word / PDF / TXT）",
   "main": "electron/main.cjs",
   "private": true,
@@ -17,7 +17,9 @@
     "typecheck": "tsc -p .",
     "tokens": "node scripts/gen-tokens.mjs",
     "tokens:check": "node scripts/gen-tokens.mjs --check",
-    "check:standard": "node scripts/check-standard.mjs"
+    "check:standard": "node scripts/check-standard.mjs",
+    "tokens:figma": "node scripts/check-figma-tokens.mjs",
+    "ds:site": "python3 scripts/gen-ds-site.py"
   },
   "devDependencies": {
     "@fontsource/noto-sans-sc": "^5.3.0",

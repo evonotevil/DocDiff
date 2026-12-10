@@ -2007,3 +2007,7 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 /* L1 补：吸顶后上下留白，右端开关不贴变更地图 */
 .rich.chunked > .rich-head { padding-top: var(--space-2); }
 .rich .colhead .rh-tools { padding-right: var(--space-3); }
+/* 2.0.2 R1：「起名…」时编辑行占满一行、提示在下面；编辑行不给进度和「…」留白（2.0.0 起 .ver-item 横排、非首行右侧留 120 导致输入框只剩 4px） */
+.ver-item:has(> .ver-row.edit) { flex-direction: column; align-items: stretch; }
+.ver-item .ver-row.edit { padding-right: var(--space-3); }
+.ver-row.edit .ver-label { width: 100%; }

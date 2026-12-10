@@ -1,0 +1,2485 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DocDiff 设计系统 5.1</title>
+<meta name="claude:search" content="DocDiff 桌面比对工具的设计系统文档站：设计规范 5.1 全文、全部颜色和尺寸 token 的色板（浅色和深色）、Figma 组件与代码的对照表、以及维护流程。左侧是章节导航，右侧是可阅读的规范正文和表格，类似一个组件库文档网站。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: DocDiff 自己的口吻——友好的外壳，严谨的纸面。IDEA: 一本装订好的规范手册，侧栏是书签。PICTURE: 第一屏是 token 色板墙。COLOUR: DocDiff 的 Feather 绿 / Macaw 蓝 / Swan 边框。TYPE: Nunito + 宋体正文。LAYOUT: 左侧固定章节，右侧阅读栏 ≤ 860。 */
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f7,#1a262c);--surface:light-dark(#fff,#131f24);--ink:light-dark(#4b4b4b,#dce6ec);--title:light-dark(#3c3c3c,#f1f7fb);--muted:light-dark(#6f6f6f,#a6b6bf);--swan:light-dark(#e5e5e5,#37464f);--feather:#58cc02;--feather-lip:#58a700;--macaw:#1cb0f6;--macaw-ink:light-dark(#0c6fa6,#49c0f8);--tint:light-dark(#ddf4ff,#16384a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Nunito,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 16px;border-right:2px solid var(--swan);background:var(--bg)}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;color:var(--title);margin:0 8px 4px}
+nav .brand i{width:28px;height:28px;border-radius:8px;background:var(--feather);box-shadow:inset 0 -4px var(--feather-lip)}
+nav .v{margin:0 8px 20px;color:var(--muted);font-size:13px;font-weight:800}
+nav a{display:block;padding:8px 12px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:800;font-size:14px}
+nav a:hover{background:light-dark(#efefef,#22323a)}nav a.on{background:var(--surface);box-shadow:0 0 0 2px var(--swan) inset;color:var(--macaw-ink)}
+main{padding:40px clamp(16px,4vw,56px) 96px;max-width:1040px}
+h1{font-size:44px;line-height:1.05;font-weight:900;color:var(--title);margin:0 0 12px;text-wrap:balance}
+h2{font-size:28px;font-weight:900;color:var(--title);margin:56px 0 12px;padding-top:8px;border-top:2px solid var(--swan)}
+h3{font-size:18px;font-weight:900;color:var(--title);margin:28px 0 10px}h3 small{color:var(--muted);font-weight:800;font-size:13px;margin-left:6px}
+h4{font-size:15px;font-weight:900;color:var(--title)}
+p,li{max-width:70ch}a{color:var(--macaw-ink)}code{font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#efefef,#22323a);padding:1px 5px;border-radius:6px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface);border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px var(--swan)}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--swan);vertical-align:top}th{font-weight:900;color:var(--title);background:light-dark(#fafafa,#1a262c)}
+td.num{text-align:right;white-space:nowrap}.scroll{overflow-x:auto}
+.lead{font-size:18px;color:var(--muted);max-width:62ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:24px 0}
+.stat{background:var(--surface);border-radius:16px;box-shadow:0 0 0 2px var(--swan) inset,0 4px 0 var(--swan);padding:16px}
+.stat b{display:block;font-size:32px;font-weight:900;color:var(--title);line-height:1.1}.stat span{font-size:13px;font-weight:800;color:var(--muted)}
+.mode{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 2px var(--swan) inset;margin:8px 0 4px}
+.mode button{font:800 14px Nunito,sans-serif;border:0;background:none;color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;min-height:36px}
+.mode button[aria-pressed=true]{background:var(--tint);color:var(--macaw-ink)}
+.mode button:focus-visible,nav a:focus-visible{outline:3px solid var(--macaw);outline-offset:2px}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.sw{background:var(--surface);border-radius:12px;box-shadow:0 0 0 2px var(--swan) inset;padding:10px;display:grid;grid-template-columns:44px 1fr;gap:2px 10px;font-size:12px}
+.sw i{grid-row:span 3;width:44px;height:44px;border-radius:10px;background:var(--l);box-shadow:0 0 0 1px rgba(0,0,0,.08) inset}
+.sw b{font-size:13px;color:var(--title)}.sw code{background:none;padding:0;color:var(--muted)}.sw .d{display:none}
+.sw span{grid-column:1/-1;color:var(--muted);line-height:1.45;margin-top:6px}
+body.dk .sw i{background:var(--d)}body.dk .sw .l{display:none}body.dk .sw .d{display:inline}
+.bar{display:inline-block;height:10px;border-radius:999px;background:var(--macaw)}.bar.ms{background:var(--feather)}
+.rad{display:inline-block;width:40px;height:28px;background:var(--tint);box-shadow:0 0 0 2px var(--macaw) inset}
+.ch img{max-width:100%} blockquote{margin:0;padding:8px 16px;border-left:4px solid var(--swan);color:var(--muted)}
+.ch pre{background:var(--surface);padding:12px;border-radius:12px;box-shadow:0 0 0 2px var(--swan) inset;overflow:auto}
+footer{margin-top:64px;color:var(--muted);font-size:13px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto;display:flex;flex-wrap:wrap;gap:4px;border-right:0;border-bottom:2px solid var(--swan)}nav .brand,nav .v{width:100%}h1{font-size:34px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:800;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<div class="wrap">
+<nav aria-label="章节"><div class="brand"><i aria-hidden="true"></i>DocDiff 设计系统</div><div class="v">规范 5.1 · 生成于 2026-12-10</div>
+<a href="#overview">概览</a><a href="#tokens">基础 · token</a><a href="#c1">1 定位与原则</a><a href="#c2">2 基础</a><a href="#c3">3 平台</a><a href="#c4">4 布局</a><a href="#c5">5 组件</a><a href="#c6">6 模式与流程</a><a href="#c7">7 文字与命名</a><a href="#c8">8 品牌</a><a href="#c9">9 走查与流程</a><a href="#c10">10 版本记录</a><a href="#map">设计 ↔ 代码</a><a href="#ops">怎么运作</a>
+</nav>
+<main>
+<section id="overview">
+<h1>DocDiff 设计系统 5.1</h1>
+<p class="lead">友好的外壳，严谨的纸面。这里是规范全文、全部 token、组件和代码的对照，以及这套系统怎么维护。内容由 <code>scripts/gen-ds-site.py</code> 从代码库里的文件生成，规范文字和 Figma 不一致时以规范文字为准。</p>
+<div class="stats"><div class="stat"><b>122</b><span>token（颜色 78）</span></div><div class="stat"><b>2</b><span>主题：浅色 / 深色</span></div><div class="stat"><b>78</b><span>Figma 组件，全部写了代码位置</span></div><div class="stat"><b>10</b><span>章规范</span></div></div>
+<p><strong>版本 5.1。</strong> 随 DocDiff 2.0.2 生效。把 1.8 以来按版本追加的规则并回各自话题，正文不再标版本；新增「平台」一章；「组件」一章每个组件一节，和 Figma「组件 Components」页一一对应。Figma「DocDiff 设计规范」的「规范 Guidelines」页是这份文字的图示版；两边不一致时以这份文字为准，并同时改 Figma。各版本改了什么见第 10 章。</p>
+<p>所有数值都在 <code>tokens.json</code> 里定义一次。代码只引用 token，不写死颜色、字号、间距、圆角、时长。在 DocDiff 代码库里，这份文件是 <code>docs/design-tokens.json</code>，<code>npm run tokens</code> 把它写进 <code>renderer/src/styles.css</code>，<code>npm run tokens:check</code> 检查两边是否一致；Figma 变量的快照 <code>docs/figma-variables.json</code> 用 <code>npm run tokens:figma</code> 检查。维护流程（同步、版本、贡献、统计）见 <code>docs/DESIGN-SYSTEM.md</code>，组件和代码的对应见 <code>docs/DESIGN-CODE-MAP.md</code>。本规范之外的写法都不算 DocDiff 的写法；需要例外时，先改规范，再改界面。</p>
+</section>
+<section id="tokens"><h2>基础 · token</h2>
+<p>唯一来源 <code>docs/design-tokens.json</code>。代码由 <code>npm run tokens</code> 生成，Figma 变量用 <code>npm run tokens:figma</code> 比对。色块悬停看用途。</p>
+<div class="mode" role="group" aria-label="主题"><button type="button" id="mL" aria-pressed="true">浅色</button><button type="button" id="mD" aria-pressed="false">深色</button></div>
+<h3>平面 <small>7</small></h3><div class="sws"><div class="sw" title="工具面：工具栏、弹出层、审阅栏、弹窗的底色。"><i style="--l:#ffffff;--d:#131f24"></i><b>surface</b><code class="l">#ffffff</code><code class="d">#131f24</code><span>工具面：工具栏、弹出层、审阅栏、弹窗的底色。</span></div><div class="sw" title="侧面（Polar）：侧栏和检查器。左右两栏必须用同一个值。"><i style="--l:#f7f7f7;--d:#1a262c"></i><b>side</b><code class="l">#f7f7f7</code><code class="d">#1a262c</code><span>侧面（Polar）：侧栏和检查器。左右两栏必须用同一个值。</span></div><div class="sw" title="画布：文档区的底色，纸放在它上面。"><i style="--l:#f2f3f2;--d:#0d171b"></i><b>canvas</b><code class="l">#f2f3f2</code><code class="d">#0d171b</code><span>画布：文档区的底色，纸放在它上面。</span></div><div class="sw" title="纸：文档本身。界面上唯一的大面积白。"><i style="--l:#ffffff;--d:#1c2a30"></i><b>paper</b><code class="l">#ffffff</code><code class="d">#1c2a30</code><span>纸：文档本身。界面上唯一的大面积白。</span></div><div class="sw" title="Swan：所有 2px 边框、按钮底边（中性）、分隔线。只画在平面交界处。"><i style="--l:#e5e5e5;--d:#37464f"></i><b>swan</b><code class="l">#e5e5e5</code><code class="d">#37464f</code><span>Swan：所有 2px 边框、按钮底边（中性）、分隔线。只画在平面交界处。</span></div><div class="sw" title="悬停底色：行、菜单项、筛选片。"><i style="--l:#efefef;--d:#22323a"></i><b>hover</b><code class="l">#efefef</code><code class="d">#22323a</code><span>悬停底色：行、菜单项、筛选片。</span></div><div class="sw" title="加深一级的边框：拖放区虚线框（1.9.8，原来写在兼容层）。"><i style="--l:#cecece;--d:#52656d"></i><b>swan-strong</b><code class="l">#cecece</code><code class="d">#52656d</code><span>加深一级的边框：拖放区虚线框（1.9.8，原来写在兼容层）。</span></div></div><h3>文字 <small>7</small></h3><div class="sws"><div class="sw" title="标题和数字：22/900、15/900。"><i style="--l:#3c3c3c;--d:#f1f7fb"></i><b>title</b><code class="l">#3c3c3c</code><code class="d">#f1f7fb</code><span>标题和数字：22/900、15/900。</span></div><div class="sw" title="Eel：正文、行文字。在 side 上 8.1:1。"><i style="--l:#4b4b4b;--d:#dce6ec"></i><b>eel</b><code class="l">#4b4b4b</code><code class="d">#dce6ec</code><span>Eel：正文、行文字。在 side 上 8.1:1。</span></div><div class="sw" title="次要文字：区块标题、分组标题、说明。Wolf 加深一级，保证在 side 上 4.7:1。"><i style="--l:#6f6f6f;--d:#a6b6bf"></i><b>text-2</b><code class="l">#6f6f6f</code><code class="d">#a6b6bf</code><span>次要文字：区块标题、分组标题、说明。Wolf 加深一级，保证在 side 上 4.7:1。</span></div><div class="sw" title="Wolf：界面图标、未选中的导航图标。不用于 13px 以下的文字。"><i style="--l:#777777;--d:#8fa1ab"></i><b>wolf</b><code class="l">#777777</code><code class="d">#8fa1ab</code><span>Wolf：界面图标、未选中的导航图标。不用于 13px 以下的文字。</span></div><div class="sw" title="Hare：占位符、禁用态。不用于需要阅读的文字。"><i style="--l:#afafaf;--d:#52656d"></i><b>hare</b><code class="l">#afafaf</code><code class="d">#52656d</code><span>Hare：占位符、禁用态。不用于需要阅读的文字。</span></div><div class="sw" title="文档正文（宋体）。在 paper 上 ≥12:1。"><i style="--l:#3c3c3c;--d:#e3ebef"></i><b>doc-ink</b><code class="l">#3c3c3c</code><code class="d">#e3ebef</code><span>文档正文（宋体）。在 paper 上 ≥12:1。</span></div><div class="sw" title="实心底上的字和图标：品牌例外里的按钮、编号圆、复选框的勾（1.9.4）。"><i style="--l:#ffffff;--d:#ffffff"></i><b>on-solid</b><code class="l">#ffffff</code><code class="d">#ffffff</code><span>实心底上的字和图标：品牌例外里的按钮、编号圆、复选框的勾（1.9.4）。</span></div></div><h3>品牌色 <small>19</small></h3><div class="sws"><div class="sw" title="Feather 绿：主操作、接受、进度、品牌。结果页最多一个实心绿。白字在其上只有 2.1:1，是多邻国的品牌写法：只允许 15px/800 及以上的按钮字。"><i style="--l:#58cc02;--d:#58cc02"></i><b>feather</b><code class="l">#58cc02</code><code class="d">#58cc02</code><span>Feather 绿：主操作、接受、进度、品牌。结果页最多一个实心绿。白字在其上只有 2.1:1，是多邻国的品牌写法：只允许 15px/800 及以上的按钮字。</span></div><div class="sw" title="Feather 底边：绿按钮的 4px 底边和描边。"><i style="--l:#58a700;--d:#58a700"></i><b>feather-lip</b><code class="l">#58a700</code><code class="d">#58a700</code><span>Feather 底边：绿按钮的 4px 底边和描边。</span></div><div class="sw" title="绿色文字：成功提示、“已接受”。"><i style="--l:#3d7d00;--d:#93d333"></i><b>feather-ink</b><code class="l">#3d7d00</code><code class="d">#93d333</code><span>绿色文字：成功提示、“已接受”。</span></div><div class="sw" title="绿色浅底：成功提示条、审阅人标签、完成页。"><i style="--l:#d7ffb8;--d:#1f3a12"></i><b>feather-tint</b><code class="l">#d7ffb8</code><code class="d">#1f3a12</code><span>绿色浅底：成功提示条、审阅人标签、完成页。</span></div><div class="sw" title="Macaw 蓝：选中、焦点框、文件操作、“富文本”模式。首页「新比较」模块的图标块和悬停边框（1.9.1）。"><i style="--l:#1cb0f6;--d:#1cb0f6"></i><b>macaw</b><code class="l">#1cb0f6</code><code class="d">#1cb0f6</code><span>Macaw 蓝：选中、焦点框、文件操作、“富文本”模式。首页「新比较」模块的图标块和悬停边框（1.9.1）。</span></div><div class="sw" title="Macaw 底边：蓝按钮底边、选中筛选片的边。"><i style="--l:#1899d6;--d:#1899d6"></i><b>macaw-lip</b><code class="l">#1899d6</code><code class="d">#1899d6</code><span>Macaw 底边：蓝按钮底边、选中筛选片的边。</span></div><div class="sw" title="蓝色文字：链接、选中筛选片里的字。"><i style="--l:#0c6fa6;--d:#49c0f8"></i><b>macaw-ink</b><code class="l">#0c6fa6</code><code class="d">#49c0f8</code><span>蓝色文字：链接、选中筛选片里的字。</span></div><div class="sw" title="选中浅底：选中的筛选片、悬停时纸上差异的描边底。"><i style="--l:#ddf4ff;--d:#16384a"></i><b>macaw-tint</b><code class="l">#ddf4ff</code><code class="d">#16384a</code><span>选中浅底：选中的筛选片、悬停时纸上差异的描边底。</span></div><div class="sw" title="Bee 黄：只表示“需要留意 / 待议”。只用在小图标和计数上，不做面板底色。"><i style="--l:#ffc800;--d:#ffc800"></i><b>bee</b><code class="l">#ffc800</code><code class="d">#ffc800</code><span>Bee 黄：只表示“需要留意 / 待议”。只用在小图标和计数上，不做面板底色。</span></div><div class="sw" title="Bee 底边：待议按钮。"><i style="--l:#e5a500;--d:#e5a500"></i><b>bee-lip</b><code class="l">#e5a500</code><code class="d">#e5a500</code><span>Bee 底边：待议按钮。</span></div><div class="sw" title="黄色语义的文字：“需要留意 7”。"><i style="--l:#8a5c00;--d:#ffd84d"></i><b>bee-ink</b><code class="l">#8a5c00</code><code class="d">#ffd84d</code><span>黄色语义的文字：“需要留意 7”。</span></div><div class="sw" title="待议浅底：审阅栏选中“待议”时整条变色。"><i style="--l:#fff4cc;--d:#3d3417"></i><b>bee-tint</b><code class="l">#fff4cc</code><code class="d">#3d3417</code><span>待议浅底：审阅栏选中“待议”时整条变色。</span></div><div class="sw" title="Fox 橙：“文件详情”模式图标；首页「模板」模块的图标块和悬停边框（1.9.1，只在首页）。"><i style="--l:#ff9600;--d:#ff9600"></i><b>fox</b><code class="l">#ff9600</code><code class="d">#ff9600</code><span>Fox 橙：“文件详情”模式图标；首页「模板」模块的图标块和悬停边框（1.9.1，只在首页）。</span></div><div class="sw" title="首页插画「模板」印章的底边（1.9.3 起；1.9.1 的首页模块色图标块已去掉）"><i style="--l:#e08600;--d:#e08600"></i><b>fox-lip</b><code class="l">#e08600</code><code class="d">#e08600</code><span>首页插画「模板」印章的底边（1.9.3 起；1.9.1 的首页模块色图标块已去掉）</span></div><div class="sw" title="Beetle 紫：“OCR 文本”模式图标（与“移动”差异同色）；首页「往来稿 / 最近比较」模块的图标块和悬停边框（1.9.1，只在首页，和比较页不同时出现）。"><i style="--l:#ce82ff;--d:#ce82ff"></i><b>beetle</b><code class="l">#ce82ff</code><code class="d">#ce82ff</code><span>Beetle 紫：“OCR 文本”模式图标（与“移动”差异同色）；首页「往来稿 / 最近比较」模块的图标块和悬停边框（1.9.1，只在首页，和比较页不同时出现）。</span></div><div class="sw" title="Cardinal 红：拒绝、出错、PDF 徽标。"><i style="--l:#ff4b4b;--d:#ff4b4b"></i><b>cardinal</b><code class="l">#ff4b4b</code><code class="d">#ff4b4b</code><span>Cardinal 红：拒绝、出错、PDF 徽标。</span></div><div class="sw" title="Cardinal 底边：拒绝按钮。"><i style="--l:#ea2b2b;--d:#ea2b2b"></i><b>cardinal-lip</b><code class="l">#ea2b2b</code><code class="d">#ea2b2b</code><span>Cardinal 底边：拒绝按钮。</span></div><div class="sw" title="红色文字：出错提示、“已拒绝”。"><i style="--l:#c41e1e;--d:#ff8a8a"></i><b>cardinal-ink</b><code class="l">#c41e1e</code><code class="d">#ff8a8a</code><span>红色文字：出错提示、“已拒绝”。</span></div><div class="sw" title="红色浅底：出错提示条。"><i style="--l:#ffdfe0;--d:#3d1f22"></i><b>cardinal-tint</b><code class="l">#ffdfe0</code><code class="d">#3d1f22</code><span>红色浅底：出错提示条。</span></div></div><h3>差异 <small>24</small></h3><div class="sws"><div class="sw" title="删除（Cardinal）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。"><i style="--l:#ff4b4b;--d:#ff4b4b"></i><b>diff-del</b><code class="l">#ff4b4b</code><code class="d">#ff4b4b</code><span>删除（Cardinal）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。</span></div><div class="sw" title="删除底边：编号圆底边、刻度描边、纸上的删除线。"><i style="--l:#ea2b2b;--d:#ea2b2b"></i><b>diff-del-lip</b><code class="l">#ea2b2b</code><code class="d">#ea2b2b</code><span>删除底边：编号圆底边、刻度描边、纸上的删除线。</span></div><div class="sw" title="删除墨色：纸上被标记的文字、检查器里的摘录。"><i style="--l:#c41e1e;--d:#ff8a8a"></i><b>diff-del-ink</b><code class="l">#c41e1e</code><code class="d">#ff8a8a</code><span>删除墨色：纸上被标记的文字、检查器里的摘录。</span></div><div class="sw" title="删除文中高亮：纸上差异文字的底色。"><i style="--l:#ffdfe0;--d:#4a2326"></i><b>diff-del-hl</b><code class="l">#ffdfe0</code><code class="d">#4a2326</code><span>删除文中高亮：纸上差异文字的底色。</span></div><div class="sw" title="删除浅底：整段删除时段落的底色、审阅栏摘录底。"><i style="--l:#fff0f0;--d:#2e1c1f"></i><b>diff-del-bg</b><code class="l">#fff0f0</code><code class="d">#2e1c1f</code><span>删除浅底：整段删除时段落的底色、审阅栏摘录底。</span></div><div class="sw" title="删除亮面上的符号颜色（编号、＋、−）。"><i style="--l:#ffffff;--d:#ffffff"></i><b>diff-del-glyph</b><code class="l">#ffffff</code><code class="d">#ffffff</code><span>删除亮面上的符号颜色（编号、＋、−）。</span></div><div class="sw" title="新增（Mask）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。Mask 在白底上只有 1.6:1，必须带 diff-ins-lip 描边。"><i style="--l:#89e219;--d:#89e219"></i><b>diff-ins</b><code class="l">#89e219</code><code class="d">#89e219</code><span>新增（Mask）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。Mask 在白底上只有 1.6:1，必须带 diff-ins-lip 描边。</span></div><div class="sw" title="新增底边：编号圆底边、刻度描边、纸上的下划线。"><i style="--l:#58a700;--d:#58a700"></i><b>diff-ins-lip</b><code class="l">#58a700</code><code class="d">#58a700</code><span>新增底边：编号圆底边、刻度描边、纸上的下划线。</span></div><div class="sw" title="新增墨色：纸上被标记的文字、检查器里的摘录。"><i style="--l:#3c6b00;--d:#a5ed6e"></i><b>diff-ins-ink</b><code class="l">#3c6b00</code><code class="d">#a5ed6e</code><span>新增墨色：纸上被标记的文字、检查器里的摘录。</span></div><div class="sw" title="新增文中高亮：纸上差异文字的底色。"><i style="--l:#d7ffb8;--d:#26401a"></i><b>diff-ins-hl</b><code class="l">#d7ffb8</code><code class="d">#26401a</code><span>新增文中高亮：纸上差异文字的底色。</span></div><div class="sw" title="新增浅底：整段新增时段落的底色、审阅栏摘录底。"><i style="--l:#effde4;--d:#1a2b14"></i><b>diff-ins-bg</b><code class="l">#effde4</code><code class="d">#1a2b14</code><span>新增浅底：整段新增时段落的底色、审阅栏摘录底。</span></div><div class="sw" title="新增亮面上的符号颜色（编号、＋、−）。"><i style="--l:#2b4d00;--d:#2b4d00"></i><b>diff-ins-glyph</b><code class="l">#2b4d00</code><code class="d">#2b4d00</code><span>新增亮面上的符号颜色（编号、＋、−）。</span></div><div class="sw" title="格式（Humpback）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。"><i style="--l:#2b70c9;--d:#2b70c9"></i><b>diff-fmt</b><code class="l">#2b70c9</code><code class="d">#2b70c9</code><span>格式（Humpback）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。</span></div><div class="sw" title="格式底边：编号圆底边、刻度描边、纸上的虚线下划线。"><i style="--l:#1f5ba8;--d:#1f5ba8"></i><b>diff-fmt-lip</b><code class="l">#1f5ba8</code><code class="d">#1f5ba8</code><span>格式底边：编号圆底边、刻度描边、纸上的虚线下划线。</span></div><div class="sw" title="格式墨色：纸上被标记的文字、检查器里的摘录。"><i style="--l:#1f5ba8;--d:#8ab8f2"></i><b>diff-fmt-ink</b><code class="l">#1f5ba8</code><code class="d">#8ab8f2</code><span>格式墨色：纸上被标记的文字、检查器里的摘录。</span></div><div class="sw" title="格式文中高亮：纸上差异文字的底色。"><i style="--l:#dbe7f8;--d:#1f3554"></i><b>diff-fmt-hl</b><code class="l">#dbe7f8</code><code class="d">#1f3554</code><span>格式文中高亮：纸上差异文字的底色。</span></div><div class="sw" title="格式浅底：整段格式时段落的底色、审阅栏摘录底。"><i style="--l:#eef4fc;--d:#17263a"></i><b>diff-fmt-bg</b><code class="l">#eef4fc</code><code class="d">#17263a</code><span>格式浅底：整段格式时段落的底色、审阅栏摘录底。</span></div><div class="sw" title="格式亮面上的符号颜色（编号、＋、−）。"><i style="--l:#ffffff;--d:#ffffff"></i><b>diff-fmt-glyph</b><code class="l">#ffffff</code><code class="d">#ffffff</code><span>格式亮面上的符号颜色（编号、＋、−）。</span></div><div class="sw" title="移动（Beetle）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。"><i style="--l:#ce82ff;--d:#ce82ff"></i><b>diff-move</b><code class="l">#ce82ff</code><code class="d">#ce82ff</code><span>移动（Beetle）亮面：8px 圆点、22px 编号圆、地图刻度。界面里不做大面积。</span></div><div class="sw" title="移动底边：编号圆底边、刻度描边、纸上的双下划线。"><i style="--l:#a560e8;--d:#a560e8"></i><b>diff-move-lip</b><code class="l">#a560e8</code><code class="d">#a560e8</code><span>移动底边：编号圆底边、刻度描边、纸上的双下划线。</span></div><div class="sw" title="移动墨色：纸上被标记的文字、检查器里的摘录。"><i style="--l:#7a2fc4;--d:#e0b3ff"></i><b>diff-move-ink</b><code class="l">#7a2fc4</code><code class="d">#e0b3ff</code><span>移动墨色：纸上被标记的文字、检查器里的摘录。</span></div><div class="sw" title="移动文中高亮：纸上差异文字的底色。"><i style="--l:#f3e3ff;--d:#3d2852"></i><b>diff-move-hl</b><code class="l">#f3e3ff</code><code class="d">#3d2852</code><span>移动文中高亮：纸上差异文字的底色。</span></div><div class="sw" title="移动浅底：整段移动时段落的底色、审阅栏摘录底。"><i style="--l:#faf3ff;--d:#2a1e38"></i><b>diff-move-bg</b><code class="l">#faf3ff</code><code class="d">#2a1e38</code><span>移动浅底：整段移动时段落的底色、审阅栏摘录底。</span></div><div class="sw" title="移动亮面上的符号颜色（编号、＋、−）。"><i style="--l:#3d1a66;--d:#3d1a66"></i><b>diff-move-glyph</b><code class="l">#3d1a66</code><code class="d">#3d1a66</code><span>移动亮面上的符号颜色（编号、＋、−）。</span></div></div><h3>提示条 <small>4</small></h3><div class="sws"><div class="sw" title="信息提示条的边框（1.9.4，原来写死）。"><i style="--l:#1899d6;--d:#1c6b91"></i><b>notice-info-border</b><code class="l">#1899d6</code><code class="d">#1c6b91</code><span>信息提示条的边框（1.9.4，原来写死）。</span></div><div class="sw" title="留意提示条的边框（1.9.4）。"><i style="--l:#ffc800;--d:#6b5a1a"></i><b>notice-warn-border</b><code class="l">#ffc800</code><code class="d">#6b5a1a</code><span>留意提示条的边框（1.9.4）。</span></div><div class="sw" title="出错提示条的边框（1.9.4）。"><i style="--l:#ffb2b2;--d:#6b2a2e"></i><b>notice-err-border</b><code class="l">#ffb2b2</code><code class="d">#6b2a2e</code><span>出错提示条的边框（1.9.4）。</span></div><div class="sw" title="成功提示条的边框（1.9.4）。"><i style="--l:#a5ed6e;--d:#2b5a14"></i><b>notice-ok-border</b><code class="l">#a5ed6e</code><code class="d">#2b5a14</code><span>成功提示条的边框（1.9.4）。</span></div></div><h3>类型徽章 <small>3</small></h3><div class="sws"><div class="sw" title="类型徽章 DOCX 底色（白字 5.5:1）；浅色、深色同值。"><i style="--l:#0c6fa6;--d:#0c6fa6"></i><b>badge-docx</b><code class="l">#0c6fa6</code><code class="d">#0c6fa6</code><span>类型徽章 DOCX 底色（白字 5.5:1）；浅色、深色同值。</span></div><div class="sw" title="类型徽章 PDF 底色（白字 5.9:1）；浅色、深色同值。"><i style="--l:#c41e1e;--d:#c41e1e"></i><b>badge-pdf</b><code class="l">#c41e1e</code><code class="d">#c41e1e</code><span>类型徽章 PDF 底色（白字 5.9:1）；浅色、深色同值。</span></div><div class="sw" title="类型徽章 TXT 底色（白字 5.0:1）；浅色、深色同值。"><i style="--l:#6f6f6f;--d:#6f6f6f"></i><b>badge-txt</b><code class="l">#6f6f6f</code><code class="d">#6f6f6f</code><span>类型徽章 TXT 底色（白字 5.0:1）；浅色、深色同值。</span></div></div><h3>纸面 <small>6</small></h3><div class="sws"><div class="sw" title="纸上的次要文字：编号、区块开关、占位说明行（1.9.8）。"><i style="--l:#6f6f6f;--d:#8fa3ad"></i><b>doc-muted</b><code class="l">#6f6f6f</code><code class="d">#8fa3ad</code><span>纸上的次要文字：编号、区块开关、占位说明行（1.9.8）。</span></div><div class="sw" title="纸上的细线：表格线、区块分隔虚线、占位说明行的虚线框（1.9.8）。"><i style="--l:#c9cfcc;--d:#3a4b54"></i><b>doc-rule</b><code class="l">#c9cfcc</code><code class="d">#3a4b54</code><span>纸上的细线：表格线、区块分隔虚线、占位说明行的虚线框（1.9.8）。</span></div><div class="sw" title="纸上占位格的底色（1.9.8）。"><i style="--l:#fafafa;--d:#152027"></i><b>doc-ph</b><code class="l">#fafafa</code><code class="d">#152027</code><span>纸上占位格的底色（1.9.8）。</span></div><div class="sw" title="纸上占位格的斜纹（1.9.8）。"><i style="--l:#0000000a;--d:#ffffff0c"></i><b>doc-hatch</b><code class="l">#0000000a</code><code class="d">#ffffff0c</code><span>纸上占位格的斜纹（1.9.8）。</span></div><div class="sw" title="纸上「图片」小标的底色（1.9.8）。"><i style="--l:#eef1f0;--d:#26353c"></i><b>img-chip-bg</b><code class="l">#eef1f0</code><code class="d">#26353c</code><span>纸上「图片」小标的底色（1.9.8）。</span></div><div class="sw" title="纸上「图片」小标的文字（1.9.8）。"><i style="--l:#5f6563;--d:#9fb2bb"></i><b>img-chip-fg</b><code class="l">#5f6563</code><code class="d">#9fb2bb</code><span>纸上「图片」小标的文字（1.9.8）。</span></div></div><h3>阴影与高光 <small>8</small></h3><div class="sws"><div class="sw" title="抽屉后面的浅遮罩（1.9.4）。"><i style="--l:#0000001f;--d:#0000001f"></i><b>scrim</b><code class="l">#0000001f</code><code class="d">#0000001f</code><span>抽屉后面的浅遮罩（1.9.4）。</span></div><div class="sw" title="弹窗后面的深遮罩（1.9.4）。"><i style="--l:#0000006b;--d:#0000006b"></i><b>scrim-strong</b><code class="l">#0000006b</code><code class="d">#0000006b</code><span>弹窗后面的深遮罩（1.9.4）。</span></div><div class="sw" title="中性阴影：开关圆钮的投影、浮出小片的投影（1.9.4）。"><i style="--l:#0000001f;--d:#0000001f"></i><b>shade</b><code class="l">#0000001f</code><code class="d">#0000001f</code><span>中性阴影：开关圆钮的投影、浮出小片的投影（1.9.4）。</span></div><div class="sw" title="实心彩色小块的内底边（编号圆、模式图标）（1.9.4）。"><i style="--l:#0000002e;--d:#0000002e"></i><b>shade-lip</b><code class="l">#0000002e</code><code class="d">#0000002e</code><span>实心彩色小块的内底边（编号圆、模式图标）（1.9.4）。</span></div><div class="sw" title="白字压在双色底上时的文字阴影（1.9.4）。"><i style="--l:#00000066;--d:#00000066"></i><b>shade-text</b><code class="l">#00000066</code><code class="d">#00000066</code><span>白字压在双色底上时的文字阴影（1.9.4）。</span></div><div class="sw" title="进度条上沿的高光（1.9.4）。"><i style="--l:#ffffff4d;--d:#ffffff4d"></i><b>glint</b><code class="l">#ffffff4d</code><code class="d">#ffffff4d</code><span>进度条上沿的高光（1.9.4）。</span></div><div class="sw" title="深色提示条里按钮的悬停底（1.9.4）。"><i style="--l:#ffffff1f;--d:#ffffff1f"></i><b>glint-weak</b><code class="l">#ffffff1f</code><code class="d">#ffffff1f</code><span>深色提示条里按钮的悬停底（1.9.4）。</span></div><div class="sw" title="文件名标签上 × 的悬停底（1.9.4）。"><i style="--l:#ffffff80;--d:#ffffff80"></i><b>glint-strong</b><code class="l">#ffffff80</code><code class="d">#ffffff80</code><span>文件名标签上 × 的悬停底（1.9.4）。</span></div></div><h3>间距 <small>8</small></h3><div class="scroll"><table class="stack"><thead><tr><th>名字</th><th>值</th><th>示意</th><th>用在哪</th></tr></thead><tbody><tr><td><code>space-1</code></td><td class="num">4px</td><td><span class="bar" style="width:4.0px"></span></td><td>图标与文字之间、计数胶囊内边距。</td></tr><tr><td><code>space-1-5</code></td><td class="num">6px</td><td><span class="bar" style="width:6.0px"></span></td><td>图标和文字之间、紧挨着的一对小元素之间（1.9.4）。</td></tr><tr><td><code>space-2</code></td><td class="num">8px</td><td><span class="bar" style="width:8.0px"></span></td><td>组内元素间距、分组之间。</td></tr><tr><td><code>space-3</code></td><td class="num">12px</td><td><span class="bar" style="width:12.0px"></span></td><td>行内左右内边距、按钮内图标间距。</td></tr><tr><td><code>space-4</code></td><td class="num">16px</td><td><span class="bar" style="width:16.0px"></span></td><td>栏的左右内边距（侧栏与检查器一致）、卡片内边距。</td></tr><tr><td><code>space-6</code></td><td class="num">24px</td><td><span class="bar" style="width:24.0px"></span></td><td>组与组之间、弹出层内边距。</td></tr><tr><td><code>space-8</code></td><td class="num">32px</td><td><span class="bar" style="width:32.0px"></span></td><td>纸的内边距、首页区块间距。</td></tr><tr><td><code>space-12</code></td><td class="num">48px</td><td><span class="bar" style="width:48.0px"></span></td><td>首页、空状态的大段留白。</td></tr></tbody></table></div><h3>圆角 <small>8</small></h3><div class="scroll"><table class="stack"><thead><tr><th>名字</th><th>值</th><th>示意</th><th>用在哪</th></tr></thead><tbody><tr><td><code>radius-2xs</code></td><td class="num">3px</td><td><span class="rad" style="border-radius:3px"></span></td><td>细条、刻度、彩纸、下划线页签的指示条（1.9.1 收进变量）。</td></tr><tr><td><code>radius-xs</code></td><td class="num">6px</td><td><span class="rad" style="border-radius:6px"></span></td><td>类型徽标、小标签、键位、编号胶囊以外的小块（1.9.1 收进变量）。</td></tr><tr><td><code>radius-s</code></td><td class="num">8px</td><td><span class="rad" style="border-radius:8px"></span></td><td>键位、类型徽标、计数胶囊以外的小标签。</td></tr><tr><td><code>radius-m</code></td><td class="num">12px</td><td><span class="rad" style="border-radius:12px"></span></td><td>行、文件片、输入框、小按钮。</td></tr><tr><td><code>radius-l</code></td><td class="num">16px</td><td><span class="rad" style="border-radius:16px"></span></td><td>按钮、纸、卡片。</td></tr><tr><td><code>radius-float</code></td><td class="num">18px</td><td><span class="rad" style="border-radius:18px"></span></td><td>弹出层、审阅栏。</td></tr><tr><td><code>radius-xl</code></td><td class="num">20px</td><td><span class="rad" style="border-radius:20px"></span></td><td>弹窗、首页放置区。</td></tr><tr><td><code>radius-pill</code></td><td class="num">999px</td><td><span class="rad" style="border-radius:999px"></span></td><td>筛选片、计数胶囊、进度条。</td></tr></tbody></table></div><h3>尺寸 <small>14</small></h3><div class="scroll"><table class="stack"><thead><tr><th>名字</th><th>值</th><th>示意</th><th>用在哪</th></tr></thead><tbody><tr><td><code>toolbar-h</code></td><td class="num">56px</td><td><span class="bar" style="width:56.0px"></span></td><td>工具栏高度；第一条贯穿三栏的水平线。</td></tr><tr><td><code>header-line</code></td><td class="num">96px</td><td><span class="bar" style="width:96.0px"></span></td><td>区块标题底边；第二条水平线（56 + 40）。</td></tr><tr><td><code>sidebar-w</code></td><td class="num">232px</td><td><span class="bar" style="width:232.0px"></span></td><td>侧栏宽度；窄于 1180px 时收成 72 的图标栏。</td></tr><tr><td><code>inspector-w</code></td><td class="num">320px</td><td><span class="bar" style="width:240px"></span></td><td>检查器宽度；窄于 1180px 时变抽屉。</td></tr><tr><td><code>paper-max</code></td><td class="num">860px</td><td><span class="bar" style="width:240px"></span></td><td>纸的最大宽度。</td></tr><tr><td><code>row-h</code></td><td class="num">40px</td><td><span class="bar" style="width:40.0px"></span></td><td>行、区块标题、菜单项的高度。</td></tr><tr><td><code>control-l</code></td><td class="num">48px</td><td><span class="bar" style="width:48.0px"></span></td><td>大按钮（首页、弹窗主操作）。</td></tr><tr><td><code>control-m</code></td><td class="num">36px</td><td><span class="bar" style="width:36.0px"></span></td><td>工具栏按钮、文件片。</td></tr><tr><td><code>control-s</code></td><td class="num">30px</td><td><span class="bar" style="width:30.0px"></span></td><td>小按钮。</td></tr><tr><td><code>chip-h</code></td><td class="num">28px</td><td><span class="bar" style="width:28.0px"></span></td><td>筛选片。</td></tr><tr><td><code>border</code></td><td class="num">2px</td><td><span class="bar" style="width:2.0px"></span></td><td>所有边框。文档表格线例外（1px）。</td></tr><tr><td><code>lip</code></td><td class="num">4px</td><td><span class="bar" style="width:4.0px"></span></td><td>立体底边；按下变 2px 并下沉 2px。30 高按钮用 3px。</td></tr><tr><td><code>dot</code></td><td class="num">8px</td><td><span class="bar" style="width:8.0px"></span></td><td>差异色点。</td></tr><tr><td><code>badge</code></td><td class="num">22px</td><td><span class="bar" style="width:22.0px"></span></td><td>编号圆、计数胶囊高度。</td></tr></tbody></table></div><h3>时长 <small>14</small></h3><div class="scroll"><table class="stack"><thead><tr><th>名字</th><th>值</th><th>示意</th><th>用在哪</th></tr></thead><tbody><tr><td><code>dur-press</code></td><td class="num">100ms</td><td><span class="bar ms" style="width:6.666666666666667px"></span></td><td>按下下沉。</td></tr><tr><td><code>dur-hover</code></td><td class="num">150ms</td><td><span class="bar ms" style="width:10.0px"></span></td><td>悬停、选中弹一下。</td></tr><tr><td><code>dur-advance</code></td><td class="num">220ms</td><td><span class="bar ms" style="width:14.666666666666666px"></span></td><td>做出决定后跳到下一处的延迟。</td></tr><tr><td><code>dur-pop</code></td><td class="num">250ms</td><td><span class="bar ms" style="width:16.666666666666668px"></span></td><td>弹出层、审阅栏结论弹出。</td></tr><tr><td><code>dur-flash</code></td><td class="num">600ms</td><td><span class="bar ms" style="width:40.0px"></span></td><td>纸上对应处闪一次。</td></tr><tr><td><code>dur-toast</code></td><td class="num">3200ms</td><td><span class="bar ms" style="width:213.33333333333334px"></span></td><td>“过半了！”等提示的停留时间。</td></tr><tr><td><code>dur-mascot-quick</code></td><td class="num">250ms</td><td><span class="bar ms" style="width:16.666666666666668px"></span></td><td>对对的小动作：探身、看过去。（1.9.1 收进变量）</td></tr><tr><td><code>dur-mascot</code></td><td class="num">450ms</td><td><span class="bar ms" style="width:30.0px"></span></td><td>对对的一个动作：探头、跳一下、弹出。（1.9.1 收进变量）</td></tr><tr><td><code>dur-mascot-long</code></td><td class="num">900ms</td><td><span class="bar ms" style="width:60.0px"></span></td><td>对对的完整动作：挥手、转一圈、伸懒腰、鼓掌。（1.9.1 收进变量）</td></tr><tr><td><code>dur-moment</code></td><td class="num">1200ms</td><td><span class="bar ms" style="width:80.0px"></span></td><td>完成的瞬间、纸上一行闪一下、探头升起。（1.9.1 收进变量）</td></tr><tr><td><code>dur-demo-move</code></td><td class="num">1000ms</td><td><span class="bar ms" style="width:66.66666666666667px"></span></td><td>演示弹窗里光标、拖动中的文件移动到下一个目标。（1.9.3）</td></tr><tr><td><code>dur-demo-camera</code></td><td class="num">900ms</td><td><span class="bar ms" style="width:60.0px"></span></td><td>演示弹窗里镜头推近 / 拉远。（1.9.3）</td></tr><tr><td><code>dur-spin</code></td><td class="num">1000ms</td><td><span class="bar ms" style="width:66.66666666666667px"></span></td><td>转圈、脉冲、不定进度条的一圈。（1.9.1 收进变量）</td></tr><tr><td><code>dur-loop</code></td><td class="num">3000ms</td><td><span class="bar ms" style="width:200.0px"></span></td><td>对对待机的循环：呼吸、打盹、举放大镜。（1.9.1 收进变量）</td></tr></tbody></table></div>
+</section>
+<section id="c1" class="ch"><h2 id="1-定位与原则">1 定位与原则</h2>
+<h3 id="定位-友好的外壳-严谨的纸面">定位：友好的外壳，严谨的纸面</h3>
+<p>DocDiff 是一个让人放心的比对工具，同时带着多邻国的性格。</p>
+<ul>
+<li><strong>外壳</strong>：首页、侧栏、工具栏、检查器、审阅栏、空状态。多邻国原色、圆头粗体、2px 边框加 4px 立体底边、会回应的吉祥物“对对”。</li>
+<li><strong>纸面</strong>：文档本身和纸上的差异标记。白纸、宋体、宽行距，差异用四种多邻国原色加四种线型。</li>
+<li>判断方法：让人“去做”的属于外壳，让人“去读”的属于纸面。</li>
+</ul>
+<h3 id="五条原则">五条原则</h3>
+<ol>
+<li><strong>纸是主角。</strong> 工作时界面让路，结果页上最醒目的是纸上的差异。</li>
+<li><strong>能按的会动。</strong> 能点的东西有立体底边，按下会下沉；只展示信息的东西是平的。</li>
+<li><strong>颜色有职责。</strong> 每种颜色只做一件事：绿是前进，蓝是选中，黄是留意，四种差异色只属于差异。</li>
+<li><strong>每一步都有回应。</strong> 100ms 内给出看得见的反馈；重要进展有一次小庆祝，但不打断阅读。</li>
+<li><strong>说人话。</strong> 标题用名词，按钮写动作，数字带单位，出错时先说发生了什么，再给一个办法。</li>
+</ol></section><section id="c2" class="ch"><h2 id="2-基础">2 基础</h2>
+<h3 id="颜色">颜色</h3>
+<p>只用多邻国色板里的颜色。DocDiff 不调近似色。</p>
+<h4 id="界面色">界面色</h4>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>token</th>
+<th>色名</th>
+<th>唯一的职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>feather</code> / <code>feather-lip</code></td>
+<td>Feather 绿 #58cc02</td>
+<td>主操作、接受、进度、品牌、“图像”模式</td>
+</tr>
+<tr>
+<td><code>macaw</code> / <code>macaw-lip</code></td>
+<td>Macaw 蓝 #1cb0f6</td>
+<td>选中、焦点框、文件操作、“富文本”模式</td>
+</tr>
+<tr>
+<td><code>bee</code> / <code>bee-lip</code></td>
+<td>Bee 黄 #ffc800</td>
+<td>需要留意、待议、“修订审阅”模式</td>
+</tr>
+<tr>
+<td><code>cardinal</code> / <code>cardinal-lip</code></td>
+<td>Cardinal 红 #ff4b4b</td>
+<td>拒绝、出错、PDF</td>
+</tr>
+<tr>
+<td><code>feather-tint</code> · <code>cardinal-ink</code> · <code>cardinal-tint</code></td>
+<td>浅底与文字</td>
+<td>成功 / 出错提示条、审阅人标签、完成页</td>
+</tr>
+<tr>
+<td><code>fox</code></td>
+<td>Fox 橙 #ff9600</td>
+<td>“文件详情”模式</td>
+</tr>
+<tr>
+<td><code>beetle</code></td>
+<td>Beetle 紫 #ce82ff</td>
+<td>“OCR 文本”模式</td>
+</tr>
+<tr>
+<td><code>title</code> · <code>eel</code> · <code>text-2</code></td>
+<td>深灰三级</td>
+<td>标题 · 正文 · 次要文字</td>
+</tr>
+<tr>
+<td><code>wolf</code> · <code>hare</code></td>
+<td>Wolf · Hare</td>
+<td>图标 · 占位与禁用（都不用于需要阅读的文字）</td>
+</tr>
+<tr>
+<td><code>swan</code></td>
+<td>Swan #e5e5e5</td>
+<td>所有边框和中性底边</td>
+</tr>
+<tr>
+<td><code>notice-*-border</code></td>
+<td>提示条四色边框</td>
+<td>信息 / 留意 / 出错 / 成功提示条的边框，浅色、深色各一套</td>
+</tr>
+<tr>
+<td><code>scrim</code> · <code>scrim-strong</code></td>
+<td>遮罩</td>
+<td>抽屉后面的浅遮罩 · 弹窗后面的深遮罩</td>
+</tr>
+<tr>
+<td><code>on-solid</code></td>
+<td>白</td>
+<td>实心底上的字和图标（品牌例外里的按钮、编号圆、复选框的勾）</td>
+</tr>
+<tr>
+<td><code>side</code> · <code>canvas</code> · <code>paper</code> · <code>surface</code></td>
+<td>Polar 等</td>
+<td>五种平面，见第 4 章「平面与边界」</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="差异色">差异色</h4>
+<p>四种差异各取一个多邻国原色，每种六个色阶。修改 = 删除 + 新增，用红绿各半表示，不单独配色。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>差异</th>
+<th>色名</th>
+<th>亮面</th>
+<th>底边</th>
+<th>墨色</th>
+<th>文中高亮</th>
+<th>浅底</th>
+<th>线型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>删除</td>
+<td>Cardinal</td>
+<td>#ff4b4b</td>
+<td>#ea2b2b</td>
+<td>#c41e1e</td>
+<td>#ffdfe0</td>
+<td>#fff0f0</td>
+<td>删除线</td>
+</tr>
+<tr>
+<td>新增</td>
+<td>Mask</td>
+<td>#89e219</td>
+<td>#58a700</td>
+<td>#3c6b00</td>
+<td>#d7ffb8</td>
+<td>#effde4</td>
+<td>下划线</td>
+</tr>
+<tr>
+<td>格式</td>
+<td>Humpback</td>
+<td>#2b70c9</td>
+<td>#1f5ba8</td>
+<td>#1f5ba8</td>
+<td>#dbe7f8</td>
+<td>#eef4fc</td>
+<td>虚线下划线</td>
+</tr>
+<tr>
+<td>移动</td>
+<td>Beetle</td>
+<td>#ce82ff</td>
+<td>#a560e8</td>
+<td>#7a2fc4</td>
+<td>#f3e3ff</td>
+<td>#faf3ff</td>
+<td>双下划线</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>四种亮面两两比较：色弱模拟下最小差 12.7，正常视力最小差 24.4。红和绿靠亮度区分（一深一浅），再加线型，任何人都不需要只靠颜色判断。</li>
+<li><strong>亮面</strong>只用于 8px 圆点、22px 编号圆、地图刻度。新增的亮面在白底上只有 1.6:1，必须带 <code>diff-ins-lip</code> 描边。</li>
+<li>亮面上的符号：删除、格式用白色；新增、移动用深色（<code>diff-*-glyph</code>）。</li>
+<li><strong>纸上的文字</strong>一律用墨色，底色用文中高亮，再加线型。墨色在高亮上 ≥ 5.3:1。</li>
+<li>深色模式：亮面和底边不变；墨色、高亮、浅底换深色版本，文字对比度 ≥ 5.9:1。</li>
+</ul>
+<h4 id="已知的品牌例外">已知的品牌例外</h4>
+<p>白字在 Feather 绿上只有 2.1:1，在 Macaw 蓝上 2.4:1。这是多邻国按钮的标志写法，DocDiff 保留它，但加两条限制：这两种实心按钮的字必须 ≥ 15px 且 800 字重；按钮之外不允许白字压在绿或蓝上。</p>
+<p>批注里对方的 Fox 橙字（作者归属、纸边批注标上的数字）白底约 2:1，低于 4.5:1。保留它作为批注的身份标识，但只用在这两处，不用于其他要读的文字。</p>
+<p>类型徽章（DOCX / PDF / TXT）不用亮色底，用墨色底：<code>badge-docx</code> #0c6fa6、<code>badge-pdf</code> #c41e1e、<code>badge-txt</code> #6f6f6f，白字 ≥ 5:1，浅色、深色同值。</p>
+<h3 id="字体">字体</h3>
+<p>界面用 <strong>Nunito</strong>（圆头，接近多邻国的 Feather Bold）配思源黑体；文档用宋体（Times New Roman / Songti SC / SimSun）。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>样式</th>
+<th>颜色</th>
+<th>用在</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>展示 <code>display</code></td>
+<td>32 / 900，行高 1.15</td>
+<td>title</td>
+<td>首页、完成页，一屏最多一处</td>
+</tr>
+<tr>
+<td>标题 <code>title</code></td>
+<td>22 / 900</td>
+<td>title</td>
+<td>页面和弹窗标题</td>
+</tr>
+<tr>
+<td>区块标题 <code>section</code></td>
+<td>13 / 800</td>
+<td>text-2</td>
+<td>差异、原始文档、审阅人</td>
+</tr>
+<tr>
+<td>正文强 <code>body-strong</code></td>
+<td>15 / 700</td>
+<td>eel</td>
+<td>行、导航项</td>
+</tr>
+<tr>
+<td>正文 <code>body</code></td>
+<td>15 / 400</td>
+<td>eel</td>
+<td>说明段落</td>
+</tr>
+<tr>
+<td>按钮 <code>button</code></td>
+<td>15 / 800（小 13 / 800）</td>
+<td>随按钮</td>
+<td>所有按钮</td>
+</tr>
+<tr>
+<td>说明 <code>caption</code></td>
+<td>13 / 700</td>
+<td>text-2</td>
+<td>时间、作者、行尾信息</td>
+</tr>
+<tr>
+<td>分组标题 <code>group</code></td>
+<td>12 / 800</td>
+<td>text-2</td>
+<td>条款名、页眉，吸顶</td>
+</tr>
+<tr>
+<td>数字 <code>number</code></td>
+<td>900，等宽数字</td>
+<td>title</td>
+<td>计数、金额、进度</td>
+</tr>
+<tr>
+<td>文档 <code>doc</code></td>
+<td>宋体 15 / 1.85</td>
+<td>doc-ink</td>
+<td>纸上的正文</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>字重只有 400 / 700 / 800 / 900，不用 500、600。</li>
+<li>一屏最多三种字号。结果页是 13、15 和文档字号。</li>
+<li>英文按钮和标题句首大写，不全大写、不加字距（见「英文」）；中文不加字距、不变形。</li>
+<li>中文与数字、英文之间空一格：“共 19 处”。标点全角；数字区间用“–”。</li>
+</ul>
+<p><strong>文字样式（Figma 与代码共用）。</strong> UI/display 32/900 · UI/title 22/900 · UI/heading 20/900 · UI/card-title 18/900 · UI/button 15/800 · UI/body-strong 15/700 · UI/number 15/900 · UI/body 15/400 · UI/body-sm 14/400 · UI/bubble 14/700（思源黑体，对对气泡）· UI/section 13/800 · UI/button-sm 13/800 · UI/caption 13/700 · UI/number-sm 13/900 · UI/hint 13/400 · UI/group 12/800 · UI/badge 12/900 · UI/meta 12/700 · UI/hint-sm 12/400 · Doc/doc 15/400 · Doc/doc-heading 18/700。组件里的文字一律用这些样式。</p>
+<h3 id="变量与检查">变量与检查</h3>
+<ul>
+<li>字阶：32 / 22 / <strong>20</strong> / 18 / 15 / <strong>14</strong> / 13 / 12（20 用于完成页标题、空状态标题和卡片里的大数字，14 用于英文按钮、气泡和偏小的正文）。变量 <code>--fs-&lt;px&gt;</code> 由 <code>npm run tokens</code> 从 <code>design-tokens.json</code> 生成。</li>
+<li>圆角：新增 <code>radius-2xs</code> 3、<code>radius-xs</code> 6；纸用 <code>radius-l</code>，首页放置区用 <code>radius-xl</code>。</li>
+<li>时长：新增 <code>dur-mascot-quick</code> 250、<code>dur-mascot</code> 450、<code>dur-mascot-long</code> 900、<code>dur-moment</code> 1200、<code>dur-spin</code> 1000、<code>dur-loop</code> 3000。</li>
+<li><code>node scripts/check-tokens-usage.mjs</code> 检查 <code>styles.css</code>：写死的字号、圆角、时长都会报错。例外只有文档排版（纸上的标题字号跟原文档走）、等宽字体、品牌字标、“减少动态效果”，在行尾标 <code>token-exempt</code>。</li>
+<li>以前用到但没定义的 <code>--pnl-hover</code>、<code>--r-pill</code> 已定义。</li>
+<li>1.9.4 起再加四类：<strong>间距</strong>只用 <code>--space-*</code>（刻度见「间距」）；<strong>控件高度</strong> 48 / 36 / 30 只用 <code>--control-l</code> / <code>--control-m</code> / <code>--control-s</code>；<strong>颜色</strong>只用颜色变量（提示条边框、遮罩、实心底白字也有了变量）；<strong>用到的变量必须有定义</strong>。圆角变量只用 <code>--radius-*</code> 一套名字，旧名 <code>--r-s</code> / <code>--r-m</code> / <code>--r-xl</code> 删掉。</li>
+<li>检查跟着扩大：<code>check-tokens-usage.mjs</code> 查字号、圆角、时长、间距、控件高度、颜色、未定义变量；<code>check-native-controls.mjs</code> 查原生控件（见「表单控件」）；<code>audit-ds</code> 走查脚本逐屏量每个能点的元素，高度、圆角、字重不在刻度上就报出来。例外仍只有文档排版、等宽字体、品牌字标、“减少动态效果”，标 <code>token-exempt</code>。</li>
+</ul>
+<h3 id="图标">图标</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>种类</th>
+<th>规格</th>
+<th>只出现在</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>界面图标</td>
+<td>20px 网格，2px 圆头线，单色，跟随文字颜色</td>
+<td>按钮、工具栏、菜单项</td>
+</tr>
+<tr>
+<td>模式图标</td>
+<td>24px 彩色圆角方块，带底边</td>
+<td>侧栏导航项、首页</td>
+</tr>
+<tr>
+<td>状态图标</td>
+<td>16px 实心：⚠ <code>bee</code>、✓ <code>feather</code>、✕ <code>cardinal</code></td>
+<td>行尾、审阅栏</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>区块标题和分组标题永远不带图标。</strong> 同一级标题的结构必须完全一样。按钮里图标在文字左侧，间距 6px。</p>
+<h3 id="空放置区">空放置区</h3>
+<ul>
+<li>第一次用的大放置区画不带类型的通用文档图标（折角 + 三条横线，Hare 描边、<code>side</code> 填色），不再用半透明的 TXT 图标。</li>
+</ul>
+<h3 id="无障碍">无障碍</h3>
+<ul>
+<li>要读的文字对比度 ≥ 4.5:1。hare 只用于占位、禁用和分隔符（→ ·），不承载时间、状态等文字。品牌例外仍只有字标和 Feather 绿 / Macaw 蓝实心按钮。</li>
+<li>每页恰好一个 <code>main</code> 和一个 <code>h1</code>（老用户首页是“新比较”，比较页用只给读屏的标题）；弹窗标题 <code>h2</code>，弹窗里的区块标题 <code>h3</code>。</li>
+<li>行内不嵌套交互：整行“打开”是铺满的透明按钮，“…”和改名框浮在上面；“ⓘ”是真正的按钮，说明用 <code>aria-describedby</code> 关联。</li>
+<li>点击区域 ≥ 24×24；视觉小于 24 的控件用透明扩展区补足。</li>
+<li>文档段落 <code>dir="auto"</code>；差异高亮 <code>unicode-bidi: isolate</code>。</li>
+<li>放置区、卡片两列用 <code>minmax(0, 1fr)</code>，长文件名只省略不撑宽；较长的空态提示允许两行。</li>
+<li>比较页双栏总宽 ≤ 2 × 860 + 16（栏间距 space-4），居中。</li>
+<li>切换语言后，应用生成的文案立即跟着切；英文按单复数写。</li>
+</ul></section><section id="c3" class="ch"><h2 id="3-平台">3 平台</h2>
+<p>只有下面这些地方按平台不同；没写在这里的，两个平台必须一样。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>macOS</th>
+<th>Windows / Linux</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>窗口按钮区</td>
+<td>红绿灯在左上 (20, 20)：侧栏标题行左留 96，侧栏收起时工具栏左留 84，首页顶栏左至少 92；全屏时去掉</td>
+<td>Windows 11 / Linux 系统按钮覆盖在右上：右留 150。Windows 10 用系统标题栏，不留</td>
+</tr>
+<tr>
+<td>字标位置</td>
+<td>首页顶栏：和下面内容左边对齐，窄窗口退到 92。侧栏顶部：第一行只放收起按钮，字标在第二行</td>
+<td>首页顶栏：贴左 32。侧栏顶部：字标和收起按钮同一行</td>
+</tr>
+<tr>
+<td>菜单</td>
+<td>文件 / 编辑 / 视图 / 窗口，另有应用菜单；文件菜单最后一项「关闭窗口」</td>
+<td>文件 / 编辑 / 视图 / 窗口；文件菜单最后一项「退出」</td>
+</tr>
+<tr>
+<td>快捷键写法</td>
+<td>符号：⇧⌘O</td>
+<td>文字：Ctrl+Shift+O</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>菜单</strong>：两个平台同一份，只放界面里也有的功能。</li>
+<li><strong>快捷键</strong>：同一个字母，主修饰键 ⌘ / Ctrl。例外：收起侧栏 ⌃⌘S / Ctrl+Alt+S，收起检查器 ⌥⌘I / Ctrl+Alt+I。</li>
+<li><strong>文件对话框</strong>：用系统对话框。打开：先「文档」再「所有文件」；保存带默认文件名；选文件夹允许新建。</li>
+<li><strong>字体</strong>：同一个字体栈，Nunito 和思源黑体随应用打包；回退到苹方 / 微软雅黑只在缺字时发生。</li>
+<li><strong>任何内容都不能压在窗口按钮区里。</strong> 侧栏展开、收起、全屏三种状态各看一遍（见第 9 章清单）。</li>
+</ul></section><section id="c4" class="ch"><h2 id="4-布局">4 布局</h2>
+<h3 id="空间结构">空间结构</h3>
+<p>结果页固定由四部分组成：<strong>工具栏 + 侧栏 + 画布 + 检查器</strong>。侧栏和检查器是同一种材质、同一种行、同一种选中态；画布上的纸是唯一的大面积白。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>部分</th>
+<th>回答的问题</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工具栏</td>
+<td>这份比较整体怎么样</td>
+<td>左：两个文件片和交换；中：上一处 / 下一处（审阅时换成进度条）；右：比较设置、复制摘要、导出</td>
+</tr>
+<tr>
+<td>侧栏</td>
+<td>去哪里</td>
+<td>六种比较模式、新建比较、设置</td>
+</tr>
+<tr>
+<td>画布</td>
+<td>读什么</td>
+<td>原始文档和修改后文档的纸，差异地图</td>
+</tr>
+<tr>
+<td>检查器</td>
+<td>看什么</td>
+<td>筛选片、差异清单、这一处的详情；底部一行“比较范围”</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="功能归属">功能归属</h3>
+<p>每个功能只有一个家。新功能先在这张表里找到位置，找不到再讨论。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>功能</th>
+<th>位置</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两个文件、交换</td>
+<td>工具栏左侧</td>
+<td>它们定义了这份比较</td>
+</tr>
+<tr>
+<td>上一处 / 下一处</td>
+<td>工具栏中间；审阅时换成进度条</td>
+<td>导航整份比较</td>
+</tr>
+<tr>
+<td>导出、复制摘要</td>
+<td>工具栏右侧；导出是唯一的绿色按钮</td>
+<td>作用于整份比较</td>
+</tr>
+<tr>
+<td>比较设置</td>
+<td>工具栏按钮 → 弹出层</td>
+<td>低频，改完就关</td>
+</tr>
+<tr>
+<td>收起 / 展开侧栏</td>
+<td>侧栏标题行右端</td>
+<td>开关挨着它控制的东西</td>
+</tr>
+<tr>
+<td>收起 / 展开检查器</td>
+<td>工具栏最右端</td>
+<td>与检查器同一侧，位置固定</td>
+</tr>
+<tr>
+<td>比较范围</td>
+<td>检查器底部一行摘要 → 弹出层（操作叫「更改」）</td>
+<td>一直在，但不占地方</td>
+</tr>
+<tr>
+<td>差异概览</td>
+<td>检查器顶部的一行筛选片</td>
+<td>数字和筛选本来就是一件事</td>
+</tr>
+<tr>
+<td>需要留意</td>
+<td>筛选片“需要留意 7” + 行尾的 ⚠</td>
+<td>是差异的属性，不是另一份清单</td>
+</tr>
+<tr>
+<td>差异清单</td>
+<td>检查器主体，占满剩余高度</td>
+<td>检查器只做一件事</td>
+</tr>
+<tr>
+<td>全部接受 / 全部拒绝</td>
+<td>审阅时检查器标题右侧的“…”菜单</td>
+<td>低频且有风险</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>工具栏分组。</strong> 左组：文件片 → 交换 → 差异导航「共 N 处 ↑↓」，导航紧跟文件片，不悬在剩余空间中间。右组：次要操作（比较选项、复制摘要）｜2px 竖线（swan）｜主操作（审阅稿、导出）和检查器开关。中间只留白。修订审阅里导航也是 ↑ ↓，在进度两侧。</li>
+<li><strong>设置和比较选项分开。</strong> 齿轮只代表应用「设置」（侧栏底部）。只影响当前这一对文件怎么比的参数叫「比较选项」，用滑杆图标；工具栏和检查器底部「比较范围 · 更改」打开同一个弹出层，上半是比较范围，下半是其它参数。</li>
+</ul>
+<h3 id="网格">网格</h3>
+<ul>
+<li>8pt 网格，最小单位 4。</li>
+<li>三栏共用两条水平线：<strong>56</strong>（<code>toolbar-h</code>，工具栏底边）和 <strong>96</strong>（<code>header-line</code>，区块标题底边）。三栏的内容都从 96 开始。</li>
+<li>栏宽：侧栏 232 · 画布自适应（纸最宽 860）· 检查器 320。窗口窄于 1180px 时，侧栏收成 72 宽的图标栏，检查器变成抽屉。</li>
+<li>侧栏和检查器左右内边距都是 16，行高都是 40，行圆角都是 12。</li>
+<li>控件只有三种高度：48 / 36 / 30；筛选片 28。</li>
+</ul>
+<h3 id="侧栏的收起与展开">侧栏的收起与展开</h3>
+<p>两侧都可以手动收起，开关在固定位置，不再用贴在画布边缘的浮动把手。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>侧栏</th>
+<th>检查器</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>收起后</td>
+<td>变成 72 宽的图标栏，六个模式图标保留，仍可切换模式；名称放进悬停提示</td>
+<td>完全隐藏，画布占满</td>
+</tr>
+<tr>
+<td>开关</td>
+<td>展开时：侧栏标题行右端；收起时：工具栏最左端的第一个按钮（macOS 在红绿灯右侧）</td>
+<td>工具栏最右端、导出之后的图标按钮</td>
+</tr>
+<tr>
+<td>快捷键</td>
+<td>⌃⌘S（Windows：Ctrl+Alt+S；Ctrl+Shift+S 留给“交换左右”）</td>
+<td>⌥⌘I（Windows：Ctrl+Alt+I）</td>
+</tr>
+<tr>
+<td>收起时</td>
+<td>—</td>
+<td>工具栏的上一处 / 下一处和“第 n / N 处”照常工作；审阅栏照常浮在纸上，可以继续审阅</td>
+</tr>
+<tr>
+<td>记忆</td>
+<td>状态记在本机，下次比较沿用</td>
+<td>同左</td>
+</tr>
+<tr>
+<td>动画</td>
+<td>宽度过渡 <code>dur-advance</code> 220ms；“减少动态效果”时直接切换</td>
+<td>同左</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>收起时工具栏铺满整个窗口宽度</strong>，图标栏从 56 线下面开始，侧栏和画布之间的分隔线也从 56 往下画。这样窗口顶部是一条完整的工具栏，开关和红绿灯在同一行。</li>
+<li><strong>窗口按钮区</strong>：macOS 红绿灯在左上角（位置 20, 20），侧栏展开时侧栏标题行左边留 96，收起时工具栏左边留 84；全屏时红绿灯隐藏，这两处留白都去掉。Windows / Linux 的系统按钮在右上角，工具栏右边留 150。任何内容都不能压在窗口按钮区里。</li>
+<li>开关是 36 的界面图标按钮（<code>wolf</code>，悬停 <code>hover</code> 底），图标为“侧栏”线框图，左右镜像；<code>aria-expanded</code> 随状态变化，提示里带快捷键。</li>
+<li>窗口窄于 1180px：侧栏默认收起为图标栏，工具栏里的“复制摘要”只显示图标，文件片不显示“原始 / 修改后”；检查器默认隐藏，打开时以抽屉形式盖在画布上（<code>surface</code> ＋ <code>shadow-float</code>），点画布或按 Esc 关闭。窗口变宽后恢复用户上次手动设置的状态。</li>
+<li>检查器内部不再有可折叠的面板：只有筛选片、差异清单和底部的比较范围。分组标题吸顶，但不折叠。</li>
+<li>纸面里页眉、页脚、脚注区段的折叠保留，它属于文档，不属于栏。</li>
+</ul>
+<h3 id="页面模式的范围">页面模式的范围</h3>
+<ul>
+<li>图像和 OCR 逐页渲染，没有页数上限。两份文档任何一份超过 300 页时，开始前先显示“页码范围”确认：两份各多少页、预计多久、比较全部还是只比一段。</li>
+<li>只比较了一段时，画布顶部（OCR 在识别质量旁）写明“只比较了第 a–b 页，共 n 页；其余页面没有比较”，并给“更改”。页码按原文件的实际页码。</li>
+<li>文字模式（富文本、纯文本、修订审阅）一直比较全文，不受这个范围影响。</li>
+</ul>
+<h3 id="平面与边界">平面与边界</h3>
+<p>只有五种平面。<strong>边框只画在平面相接的地方</strong>，平面内部靠留白和分组标题区分，不画卡片。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>平面</th>
+<th>token</th>
+<th>用在</th>
+<th>边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>侧面</td>
+<td><code>side</code></td>
+<td>侧栏、检查器</td>
+<td>与画布相接处 2px <code>swan</code></td>
+</tr>
+<tr>
+<td>工具面</td>
+<td><code>surface</code></td>
+<td>工具栏</td>
+<td>底边 2px <code>swan</code></td>
+</tr>
+<tr>
+<td>画布</td>
+<td><code>canvas</code></td>
+<td>文档区底色</td>
+<td>无</td>
+</tr>
+<tr>
+<td>纸</td>
+<td><code>paper</code></td>
+<td>文档</td>
+<td>2px <code>swan</code>，圆角 <code>radius-l</code></td>
+</tr>
+<tr>
+<td>浮层</td>
+<td><code>surface</code> + <code>shadow-float</code></td>
+<td>弹出层、审阅栏、弹窗</td>
+<td>2px <code>swan</code> + 阴影，圆角 <code>radius-float</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>检查器里没有面板边框。需要强调的只有当前选中的那一行。</p>
+<h3 id="间距">间距</h3>
+<ul>
+<li>刻度只有 4 / 6 / 8 / 12 / 16 / 24 / 32 / 48（变量 <code>space-1</code> / <code>space-1-5</code> / <code>space-2</code> / <code>space-3</code> / <code>space-4</code> / <code>space-6</code> / <code>space-8</code> / <code>space-12</code>）。6 是 1.9.4 加的，只用在图标和文字之间、紧挨着的一对小元素之间；10、20 这类不在刻度上的值不再出现。4px 以下的光学微调不算间距；负间距（抵消内边距）按刻度取值。</li>
+<li>元素内部 4 / 6 / 8，组内 8 / 12，组与组 16 / 24，区块 32 / 48。</li>
+<li>两种密度：首页、弹窗、空状态宽松（控件 48）；工具栏、侧栏、检查器紧凑（控件 36 / 30，行 40）。控件只有 48 / 36 / 30 三个高度，行（导航项、设置页签、菜单项、检查器行）都是 40。</li>
+<li>内层圆角 = 外层圆角 − 间距。</li>
+</ul>
+<h3 id="首页">首页</h3>
+<ul>
+<li>第一次用和用过之后同一套三块：新比较（Compact 放置区 + 「用示例合同试一下」）在上，下面「最近比较 | 往来稿」和「模板」两张卡片撑满到底栏，内容多了在卡片里滚动；卡片放不下 3 行（窗口高约 &lt; 640）时退回整页滚动，卡片保持 3 行高。卡片底边离底栏留出探头对对的高度，对对不压在卡片上。第一次用时“全部在这台电脑上完成，不会上传”写在新比较标题旁。</li>
+<li>模块卡片（组件 ModuleCard）：整块白底、2px Swan 边框、圆角 <code>radius-l</code>，没有灰色标题条；标题前是 28px 扁平插画（见「首页插画」），标题 18/900。三个模块外观一致，不用颜色区分。</li>
+<li>卡片本身不能点，没有悬停效果；里面的行悬停 = <code>side</code> 浅灰底、圆角 <code>radius-m</code>。</li>
+<li>下划线式页签（组件 Tabs）：选中 = Macaw 蓝文字 + 3px Macaw 下划线，和其他“选中”一致；计数是灰色文字，不加底色，0 不显示。左卡片「最近比较 | 往来稿」，第一次默认最近比较，之后记住；“清空”只在最近比较页签里，“已归档”只在往来稿页签里。</li>
+<li>空卡片（组件 EmptyCard）：72px 插画 + 一句标题 + 一句说明；往来稿、模板（以及“最近比较”空着时）多一个「看看怎么用（30 秒）」，打开演示弹窗。卡片有内容后，标题旁的播放图标按钮也能打开演示。</li>
+<li>名字相近的一对，共同部分只写一次，下面写不同的那一段；状态放在右侧固定一列（RecentRow）。</li>
+</ul>
+<h3 id="底部元素的层级和间距">底部元素的层级和间距</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>元素</th>
+<th>位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5</td>
+<td>休息提醒卡片</td>
+<td>右下角，距右 24，和提示条同一基线</td>
+</tr>
+<tr>
+<td>4</td>
+<td>完成瞬间的对对</td>
+<td>贴在提示条左边</td>
+</tr>
+<tr>
+<td>3</td>
+<td>普通提示</td>
+<td>有撤销提示时叠在它上方，间距 8</td>
+</tr>
+<tr>
+<td>2</td>
+<td>撤销提示</td>
+<td>底部居中，距底 24；有底栏（首页）时距底栏 12</td>
+</tr>
+<tr>
+<td>1</td>
+<td>首页探头 / 气泡</td>
+<td>提示条出现时气泡收起，探头不动</td>
+</tr>
+<tr>
+<td>0</td>
+<td>底栏</td>
+<td>固定，不被遮挡</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>同时最多两条提示（一条撤销 + 一条普通），新的普通提示替换旧的。层级用变量 <code>--z-footer</code> / <code>--z-toast</code> / <code>--z-moment</code> / <code>--z-care</code>，位置用 <code>--toast-bottom</code>（首页 96，比较页 24）。</li>
+</ul></section><section id="c5" class="ch"><h2 id="5-组件">5 组件</h2>
+<p>每个组件一节：用途 · 尺寸 · 变体 · 状态 · 可以 / 不可以。和 Figma「组件 Components」页一一对应：页面按下面 7 组排列，组件描述（选中组件后右侧可见）和这里同一段文字。组件只有一个实现：新功能先用已有组件组合，组合不出来再提新组件。</p>
+<p><strong>绑定。</strong> 组件里的颜色、文字、圆角、间距全部绑定变量和文字样式，不写数值。例外只有两处：Toolbar 里的 macOS 红绿灯（平台外观），DemoDialog 里按比例缩小的演示画面。</p>
+<h3 id="原子">原子</h3>
+<h4 id="diffdot-差异色点">DiffDot 差异色点</h4>
+<p>差异色点 8px。界面里差异色只出现在色点和编号圆上。新增亮面必须带 diff-ins-lip 描边；修改 = 删除 / 新增 斜分。</p>
+<h4 id="diffbadge-编号圆">DiffBadge 编号圆</h4>
+<p>22px 编号圆，带 2px 底边。审阅后变成结论：✓ 绿、✕ 红、? 黄。</p>
+<h4 id="countpill-计数胶囊">CountPill 计数胶囊</h4>
+<p>计数胶囊：高 22，swan 底，12/900 等宽数字。筛选后写成“8 / 19”，不要写在括号里。</p>
+<h4 id="keycap-键帽">KeyCap 键帽</h4>
+<p>快捷键键帽：12/800，2px 当前文字色描边，75% 不透明。跟在按钮文字后。</p>
+<h4 id="typebadge-类型徽标">TypeBadge 类型徽标</h4>
+<p>文件片、文件行里的类型徽标：固定 48×20，DOCX / PDF / TXT 等宽，一列里文件名起点对齐；12/900 白字（on-solid），墨色底 badge-docx / pdf / txt，radius-xs。永远不压缩（flex: none）。</p>
+<h4 id="switch-开关">Switch 开关</h4>
+<p>开关：能点，所以和按钮一样有厚度。M 44×26（设置）/ S 36×22（画布工具栏）。轨道底部 3px 深一级：关 swan 轨道 + hare 底边，开 macaw 轨道 + macaw-lip 底边；圆钮白底（on-solid）+ 2px 描边（关 swan / 开 macaw-lip）。按下：底边 3 → 1，整体下沉 2px（dur-press）。改动即时生效，没有“确定”按钮。禁用 40% 不透明。不要用系统开关或 iOS 式扁平开关。</p>
+<h4 id="progressbar-进度条">ProgressBar 进度条</h4>
+<p>审阅进度条：220（工具栏里 160）× 12，swan 槽 + feather 进度，顶部 3px 白色 30% 内高光。</p>
+<h4 id="iconbutton-图标按钮">IconButton 图标按钮</h4>
+<p>图标按钮：36（工具栏）/ 30（区块标题），圆角 12，无边框；图标 wolf，悬停 hover 底 + eel 图标。</p>
+<h4 id="scrollbar-滚动条">ScrollBar 滚动条</h4>
+<p>滚动条用于容纳超出可视区域的内容，由 CSS 的 <code>::-webkit-scrollbar</code> 规则实现。</p>
+<h3 id="按钮与输入">按钮与输入</h3>
+<h4 id="button-按钮">Button 按钮</h4>
+<p>按钮是外壳里唯一带立体底边的控件。大 48 / 中 36 / 小 30（小号底边 3px）。实心色只有绿（前进、接受、导出）、红（拒绝）、黄（待议）；其余白底描边，选择文件用 macaw-ink 字。结果页最多一个实心绿。悬停提亮 4%；按下底边 4 → 2 并下沉 2px。禁用：swan 底、swan 边、hare 字，底边保持不变、不下沉、没有悬停。图标 20px 在文字左侧，间距 6；快捷键用小键帽标在文字后。</p>
+<h4 id="seg-分段选择">Seg 分段选择</h4>
+<p>二选一，高 36（控件 M），字 13/800。选中项和选中的筛选片同一写法：macaw-tint 底 + 2px macaw-lip 边 + 3px 底边，macaw-ink 字；未选中透明底、text-2 字。外框白底 + 2px swan。设置里和开关、下拉同高。不是 iOS 分段控件：不用灰轨道和白色滑块。</p>
+<h4 id="select-下拉选择">Select 下拉选择</h4>
+<p>触发器 M 36 / S 30；展开 = 无标题 Popover + SelectOption，在下方 8px。Label 是文字属性。</p>
+<h4 id="selectoption-下拉选项">SelectOption 下拉选项</h4>
+<p>菜单里的一项，40 高；选中 = Macaw 字 + 右侧勾。Kind=Version 用在往来稿：V 编号 + 我方 / 对方 + 名称。</p>
+<h4 id="textinput-输入框">TextInput 输入框</h4>
+<p>L 48（弹窗、设置）/ M 36（画布、卡片）/ S 30（审阅栏、工具栏）。白底、2px 边、radius-m；聚焦 Macaw，出错 Cardinal。标签和说明放在组件外（上 8、下 4）。</p>
+<h4 id="numberinput-数字">NumberInput 数字</h4>
+<p>TextInput M 的数字形态：72 宽、居中、等宽数字，没有上下箭头；↑ ↓ 加减 1。</p>
+<h4 id="textarea-多行">Textarea 多行</h4>
+<p>TextInput 的多行形态：内边距 12 / 16，字 15，可上下拖高。</p>
+<p>Ppx、radius-xs；未选中白底 + 2px swan 边 + 4px swan 底边；选中 macaw 底 + macaw-lip 边和底边 + 白 ✓。文字在右侧 12，整行可点。能点的都有厚度。</p>
+<h4 id="slider-滑块">Slider 滑块</h4>
+<p>轨道 8px Swan，走过的一段 Macaw；圆钮 24px 白底 + 2px Swan + 3px 底边；← → 每次 5%。</p>
+<h4 id="optioncard-单选卡片">OptionCard 单选卡片</h4>
+<p>几选一、每项一句说明。卡片四边一样 2px swan 边、radius-l，不带立体底边；选中 macaw-tint 底 + macaw 边。左侧圆形选择钮和复选框同一写法：未选中白底 + 2px swan 边 + 4px 底边；选中 macaw 底 + macaw-lip 边和底边 + 白 ✓。不用系统单选圈（灰圈蓝点）。用在导出格式。</p>
+<h4 id="nametag-文件名标签">NameTag 文件名标签</h4>
+<p>标签是一个整体：退格一次删掉整个标签；点 × 也删。日期标签带 ▾，点它在输入框下方展开日期格式。macaw-tint 底、macaw-ink 字 13/800，高 28，圆角 8。选中（键盘移到标签上、或日期格式展开时）加 2px macaw 内描边。</p>
+<h4 id="namefield-文件名输入框">NameField 文件名输入框</h4>
+<p>一个输入框：标签和文字混排，光标可以停在任何位置，文字随便打、随便删（包括“-”和默认的“我方意见”），不会自动补“-”。全部删空也可以：留空时用默认规则，框里以 hare 色写出默认值。高 48，2px swan，聚焦 2px macaw，圆角 12。</p>
+<h3 id="行与列表">行与列表</h3>
+<h4 id="sectionheader-区块标题">SectionHeader 区块标题</h4>
+<p>区块标题：高 40，左右 16，section 13/800 text-2；英文全大写 +0.06em。文字 ＋ 计数胶囊（可选）＋ 右侧最多一个操作。分组标题 group 12/800，滚动时吸顶，底色与所在平面一致。不要在标题前放图标，不要在括号里写计数。检查器里的分组标题左缩 12，和下面行的编号圆左边对齐。</p>
+<h4 id="row-行">Row 行</h4>
+<p>行是侧栏和检查器共用的唯一列表单元。高 40，圆角 12，左右 12（space-3）；body-strong 15/700。前置标记（22 编号圆或 24 模式图标）＋ 文字（单行省略）＋ 后置信息（caption 或 16px 状态图标）。悬停 hover 底；选中 surface 底 ＋ 2px swan 边 ＋ 4px 底边（一栏只有一行选中）；键盘焦点 3px macaw 外框。悬停时纸上对应处描边；点击时纸面滚动并闪一次。</p>
+<h4 id="navitem-导航项">NavItem 导航项</h4>
+<p>侧栏里的比较模式入口，也是结果页里唯一出现彩色图标的地方。与行同尺寸：高 40、圆角 12、左右 12。模式图标 24px，图标与文字间距 12。模式色：富文本 macaw · 纯文本 wolf · 修订审阅 bee · 图像 feather · OCR 文本 beetle · 文件详情 fox。收起（⌃⌘S 或窗口窄于 1180px）：侧栏收成 72 宽的图标栏，只显示模式图标，名称放进悬停提示。</p>
+<h4 id="filterchip-筛选片">FilterChip 筛选片</h4>
+<p>筛选片是检查器里唯一的筛选入口，同时承担“差异概览”的计数。高 28，全圆角，2px swan 边，没有立体底边；button-sm 13/800。8px 差异色点（“全部”没有点，“需要留意”用 ⚠）＋ 名称 ＋ 计数。选中 macaw-tint 底 ＋ macaw-lip 边 ＋ macaw-ink 字；一次只选一个。不要把差异色铺满筛选片；不要用黄色做“需要留意”的底。</p>
+<h4 id="menuitem-菜单项">MenuItem 菜单项</h4>
+<p>“…”菜单里的一项。菜单 = 无标题的 Popover：上下各留 8px，菜单项左右内缩 8px、行高 row-h、圆角 radius-m；文字 15/700 eel，图标 20 wolf。Danger 只用于会删文件的操作。菜单在按钮下方放不下时，紧贴按钮上方 8px 弹出。</p>
+<h4 id="filerow-文件行">FileRow 文件行</h4>
+<p>弹窗和提示里显示一个文件：类型标签 + 文件名（单行，省略中间，保留扩展名，悬停看全名）+ 可选的一个文字操作。高 48，side 底，圆角 12。</p>
+<h4 id="recentrow-最近比较行">RecentRow 最近比较行</h4>
+<p>共同的名字只写一次（15/800 eel），下面写两边不同的部分 · 时间；右侧固定一列状态。首页模板、往来稿的行和它是同一种行：名字同样 800 / eel，不更粗、不更黑。</p>
+<h4 id="versionrow-版本行">VersionRow 版本行</h4>
+<p>往来稿版本链的一行：V 编号（我方 Macaw、对方 Fox）+ 我方 / 对方 + 名称 + 右侧进度；当前这一版 = 白底 + Swan 边 + 4px 底边。</p>
+<h4 id="tabs-页签">Tabs 页签</h4>
+<p>下划线页签：选中 = Macaw 字 + 3px Macaw 下划线；计数是灰色文字，不加底色，0 不显示。用在首页「最近比较 | 往来稿」。</p>
+<h3 id="结果页结构">结果页结构</h3>
+<h4 id="toolbar-工具栏">Toolbar 工具栏</h4>
+<p>工具栏放作用于整份比较的事，高 56，是贯穿三栏的第一条水平线。左：（侧栏收起时）开关、两个文件片和交换；中：上一处 / 下一处与“第 n / N 处”，审阅时换成进度条和“11 / 19”；右：比较设置、复制摘要、导出，最右端是检查器开关（⌥⌘I）。侧栏收起时铺满窗口宽度，macOS 左边给红绿灯留 84（全屏不留），Windows / Linux 右边给系统按钮留 150。压缩顺序：先压文件名开头，再把“复制摘要”收成图标；上一处 / 下一处和导出永远不压缩。导出是结果页唯一的实心绿；审阅时导出变描边，把绿色让给审阅栏的“接受”。</p>
+<h4 id="filechip-文件片">FileChip 文件片</h4>
+<p>文件片：高 36，圆角 12，2px swan 边，没有立体底边，最宽 280，最窄 120。类型徽标 ＋ “原始 / 修改后”（12/800 text-2）＋ 文件名（13/700）。空间不够时只压缩文件名开头（Name Head 截断）；结尾一段（扩展名前 6 个字 ＋ 扩展名，Name Tail）永远完整。文件在磁盘上被修改时右上角出现 macaw 蓝点。</p>
+<h4 id="filechipmenu-文件片菜单">FileChipMenu 文件片菜单</h4>
+<p>点文件片弹出，宽 260：替换、在文件夹中显示、用 Word 打开等。规则见第 6 章「文件片菜单」。</p>
+<h4 id="paper-纸">Paper 纸</h4>
+<p>纸：paper 底，2px swan 边，圆角 16，内边距 24 / 32；正文 Doc/doc 15 / 行高 1.85，条款标题 Doc/doc-heading 18，doc-ink。纸是界面上唯一的大面积白。</p>
+<h4 id="diffmark-差异标记">DiffMark 差异标记</h4>
+<p>纸面上差异的唯一写法：墨色字 ＋ 文中高亮 ＋ 线型。删除 diff-del-ink / -hl ＋ 删除线；新增 ＋ 下划线；格式 ＋ 虚线下划线（Figma 内以点线表示）；移动 ＋ 双下划线。线条颜色 diff-*-lip，粗 2px，偏移 4px。修改 = 删除紧跟新增。当前这一处加 2px macaw 外框，选中时闪一次。不要只靠颜色区分差异。</p>
+<h4 id="findbar-查找栏">FindBar 查找栏</h4>
+<p>⌘F / Ctrl+F 打开，搜纸面文字。高 48，白底、2px 边、radius-l、shadow-float；输入框聚焦 Macaw，右侧「3 / 12」、上一个 / 下一个、关闭。没找到时输入框 Cardinal 边、写「没有找到」。Esc 关闭。</p>
+<h4 id="rangeline-范围说明">RangeLine 范围说明</h4>
+<p>范围说明：画布顶部（OCR 在识别质量旁）一行 13/800。全部：text-2“比较了全部 n 页”；只比一段：eel 加 bee-lip 的 ⚠，后面“更改”。页码按原文件的实际页码。不要用整条黄色底。</p>
+<h4 id="pagerangegate-页码范围确认">PageRangeGate 页码范围确认</h4>
+<p>页码范围确认：两份文档任何一份超过 300 页时，图像 / OCR 开始前显示在画布中央。“对对”思考 ＋ 页数和预计时间（图像约 0.4 秒 / 页，OCR 约 8 秒 / 页）＋ 主操作“比较全部 n 页”（48 绿）＋ 页码输入（宽 84）和“比较这些页”。不再静默截断。</p>
+<h4 id="changemap-差异地图">ChangeMap 差异地图</h4>
+<p>纸面右边沿的细条：每处差异一个刻度，颜色 = 差异色；悬停清单里的一行时对应刻度变粗，点刻度跳到那一处。</p>
+<h4 id="loadingbar-加载条">LoadingBar 加载条</h4>
+<p>比较、识别进行中时的进度条：swan 槽 ＋ macaw 进度，写明在做什么和第几页；不确定进度时来回滑动，“减少动态效果”时静止。</p>
+<h4 id="alignchip-对齐提示">AlignChip 对齐提示</h4>
+<p>富文本画布顶部居中的提示：surface 底、2px swan 边、radius-m、shadow-float；caption 13/700 title ＋ Button S Plain。Aligned：「已把两侧对齐到所选行 · 撤销对齐」；Marked：「另一侧没有可对应的内容，已标记所选行 · 取消标记」。Esc 等于撤销。</p>
+<h4 id="movetag-移动-格式标签">MoveTag 移动 / 格式标签</h4>
+<p>纸边小标签：paper 底、1.5px 描边（diff-move-lip / diff-fmt-lip 45%）、radius-xs、左右 8；12/700 墨色字。MovedFrom「已移动 ↓」、MovedTo「从上方移来 ↑」点了跳到另一处；Format 写格式变化的种类。只出现在纸上。</p>
+<ul>
+<li><strong>双栏画布的标题行。</strong> 富文本、图像不另起一行写「原始文档 · 修改后文档」：两栏文件标签就是标题行，视图开关（「只看变化」，悬停写全）放在同一行右端。整行吸顶，底部 2px 分隔线，上下各留 8，右端不贴变更地图；长文件名省略号，悬停看全名。纯文本和修订审阅保留标题文字。</li>
+<li><strong>检查器筛选片固定两行。</strong> 第 1 行「全部 + 差异类型」，类型只显示色点和数字，名称写在悬停提示和读屏名称里；第 2 行标记（需要留意、批注）。标记可以和类型叠加，工具栏写「修改 · 需要留意」。行数不随语言、宽度变化。</li>
+<li><strong>审阅栏和纸面对齐。</strong> 审阅栏宽度和纸面一致（最大 860），窄窗口铺满。</li>
+</ul>
+<h3 id="浮层与反馈">浮层与反馈</h3>
+<h4 id="modal-弹窗">Modal 弹窗</h4>
+<p>弹窗：宽 Default / Wide 两种；surface 底、2px swan 边 ＋ shadow-float、圆角 radius-float；标题 22/900 ＋ 右上角关闭；底部按钮写动作，主操作在右。Esc 关闭，焦点留在弹窗内。</p>
+<h4 id="popover-弹出层">Popover 弹出层</h4>
+<p>弹出层承载低频设置：比较设置、比较范围、文件详情。宽 300–360，surface 底，2px swan 边 ＋ shadow-float，圆角 18；标题 15/900 title，右侧最多一个文字操作。从触发按钮下方弹出（dur-pop，96% → 100%）；改动即时生效，没有“确定”按钮；Esc 或点外部关闭，焦点回到触发按钮。</p>
+<h4 id="popoveroption-弹出层选项">PopoverOption 弹出层选项</h4>
+<p>弹出层选项行：最低 40，名称 15/700 ＋ 说明 13/700 text-2，右侧开关或链接。开关选中为 macaw。</p>
+<h4 id="contextmenu-右键菜单">ContextMenu 右键菜单</h4>
+<p>右键菜单保留为 Figma 设计稿。应用界面通过相应的「…」菜单提供操作。</p>
+<h4 id="versionpopover-往来稿弹出层">VersionPopover 往来稿弹出层</h4>
+<p>版本链 + 比较过的 +「换个比较」（两个 Select S + 比较）+ 加入新版本。Select 展开的菜单浮在弹出层上面。示例名称均为虚构。</p>
+<h4 id="infotip-悬停说明">InfoTip “ⓘ”悬停说明</h4>
+<p>说明文字最多一行，多的放进 ⓘ。只有一个尺寸：16px wolf 图标、24×24 点击区，不跟着旁边的字号变。</p>
+<h4 id="notice-提示条">Notice 提示条</h4>
+<p>浅色底 + 同色 2px 边。图标 18 + 标题 13/800（同色深一级）+ 说明 13/700 text-2：标题和说明同一字号，提示条常在画布顶部和弹窗里，不和页面标题抢。Info 说明、Warn 需要留意、Err 出了问题或会丢东西、Ok 已完成。不能只靠颜色：每种都有自己的图标。</p>
+<h4 id="confirmdialog-确认弹窗">ConfirmDialog 确认弹窗</h4>
+<p>确认弹窗：只用在会一次改掉很多结论或删除保存数据之前（全部接受、全部拒绝、重置所有决定、清理审阅记录）。宽 440，surface 底，2px swan 边 ＋ shadow-float，圆角 20；标题用问句写动作和数量；逐条列影响（覆盖几个、本来就是几个、未决定几个）；按钮写具体动作：接受绿、拒绝红、清空 / 删除红字描边。Esc 等于取消。单个决定不弹确认。</p>
+<h4 id="undotoast-撤销提示">UndoToast 撤销提示</h4>
+<p>撤销提示：批量操作后出现在底部居中，停留 10 秒；点“撤销”或按 U，所有结论恢复到操作前。title 色底、反色字 15/900，撤销按钮 feather（深色界面用 feather-ink 浅色版）＋ 键帽 U。同一时间只显示一条提示，撤销提示优先。</p>
+<h4 id="savewarning-保存警告">SaveWarning 保存警告</h4>
+<p>保存警告：存不进本机时放在画布顶部，不打断操作。bee-tint 底 ＋ 2px bee 边，⚠ 和粗体标题 bee-ink；先说没保存，再说数据在哪里、可以怎么办，最后一行 12px hare 写系统原因；右侧“重试保存”。审阅结论的警告不能手动关，下一次保存成功后自动消失。任何用户数据都不能静默丢弃。</p>
+<h4 id="unsavedtag-未保存标记">UnsavedTag 未保存标记</h4>
+<p>未保存标记：审阅栏位置信息末尾的小胶囊，cardinal-tint 底 ＋ cardinal-ink 字 11/900。保存恢复后消失。</p>
+<h4 id="keysmodal-快捷键速查">KeysModal 快捷键速查</h4>
+<p>按 ? 打开（输入框里不触发），和 设置 · 快捷键 同一张表，两栏、键帽样式。</p>
+<h4 id="tooltip-悬停提示">Tooltip 悬停提示</h4>
+<p>替代系统提示框。title 色底、on-solid 字 13/700、radius-s、内边距 6 / 12；有快捷键时后面跟 KeyCap（Standalone），模式按钮可加第二行说明（13/400 swan）。悬停 300ms 出现（键盘焦点立即出现），离开 100ms 消失，dur-hover 淡入；默认在触发元素下方 8px，放不下翻到上方。一次只显示一个；只写名称，不写句子。“减少动态效果”时没有淡入。</p>
+<h4 id="savethreaddialog-存为往来稿">SaveThreadDialog 存为往来稿</h4>
+<p>存为往来稿的弹窗（Modal Default 440）：名称（TextInput L）＋「谁是我方」Seg（原始文档 / 修改后文档，默认原始文档）＋ 两行 FileRow 实时标出 V1 / V2 的身份 ＋ 取消 / 存为往来稿（绿）。首页最近比较和比较页文件片菜单都走这里；从模板开始的往来稿不问。</p>
+<ul>
+<li><strong>弹出层内边距。</strong> 弹出层里的选项行、分隔线左右各 16，和标题对齐；分段小标题 13 / 800 / text-2。</li>
+<li><strong>多页签弹窗固定高度</strong> min(620, 视口 − 80)，内容区自己滚动，切页签时弹窗不跳。</li>
+<li><strong>并排卡片同高。</strong> 同一行的卡片外框和底栏同高（底栏 36）；底栏里的图标按钮用 24 小号。</li>
+</ul>
+<h3 id="审阅与批注">审阅与批注</h3>
+<h4 id="reviewbar-审阅栏">ReviewBar 审阅栏</h4>
+<p>修订审阅时唯一的决定入口，浮在纸面下方。Expanded：surface 底，2px swan 边 ＋ shadow-float，圆角 18，内边距 12 / 16；编号圆 ＋ 位置（12/800 text-2）＋ 差异摘录（15/700）＋ 备注（TextInput S，可选，N）＋ 拒绝 R / 待议 H / 接受 A 三个 Button M 36；右上角收起按钮（IconButton S，Esc）。Collapsed：高 40 细栏，编号圆 ＋ 位置 ＋ 单行摘录 ＋ 展开按钮。点纸面空白处、收起按钮、Esc 收起；点一处修订、检查器一行、细栏、↑ ↓ 展开。两种布局下 A / R / H 都生效，整条按结论变色（接受 diff-ins-bg ＋ feather-lip；待议 bee-tint ＋ bee-lip；拒绝 cardinal-lip 边），220ms 后跳下一处，布局不变。</p>
+<h4 id="draftchip-审阅稿片">DraftChip 审阅稿片</h4>
+<p>修订审阅工具栏里的审阅稿状态。没开始时用 Button「生成审阅稿」（Outline Blue M）。Word 开着但决定都写好时仍是绿点。</p>
+<h4 id="donestat-完成统计">DoneStat 完成统计</h4>
+<p>完成页专用（品牌时刻，颜色预算放宽）。三格：接受 / 拒绝 / 待议，数字 32/900。待议的格表示“已写成批注、等对方回复”，不是没做完。</p>
+<h4 id="donefinal-定稿已生成">DoneFinal 定稿已生成</h4>
+<p>完成页里定稿生成后的一行：FileRow 写文件（中间省略），长文件名不撑出卡片；右侧「在文件夹中显示」。规则见第 6 章「完成页」。</p>
+<h4 id="authortag-作者归属">AuthorTag 作者归属</h4>
+<p>12/800，不加底色：对方 Fox、我方 Macaw-ink；混在对方稿里的我方内部批注 = 我方 + 留意图标（会被发给对方，需要留意）。</p>
+<h4 id="commentpin-纸边批注标">CommentPin 纸边批注标</h4>
+<p>纸面右边沿（地图刻度左侧）每条批注一个；图标 + 条数，颜色 = 作者归属。打开时 Macaw 边。</p>
+<h4 id="commentmark-被批注的文字">CommentMark 被批注的文字</h4>
+<p>纸上被批注的文字：2px Wolf 点线下划线（差异用实线 / 虚线 / 双线，点线只给批注）；悬停或打开时加 hover 浅底。和差异叠在一起时，点线画在差异标记下面。</p>
+<h4 id="commentcard-批注卡片">CommentCard 批注卡片</h4>
+<p>点纸边批注标或检查器里的批注打开（无标题 Popover 的样式：白底、2px Swan、radius-float、shadow-float，宽 340）。一条批注 + 它的回复是一张卡片；回复缩进 16，左侧 2px Swan 竖线；你的回复用 Macaw 竖线。</p>
+<h4 id="clausehistory-条款历史">ClauseHistory 条款历史</h4>
+<p>往来稿修订审阅时，检查器里当前条款的历轮记录：区块标题「第五条 付款 · 条款历史」＋ 每轮一行（高 32、左右 16）：V 编号（我方 macaw-ink、对方 fox，13/900）＋ 修改摘录（13/700 eel，单行省略）＋ 当时的结论（12/900：接受 feather-ink、拒绝 cardinal-ink、待议 bee-ink、未决定 hare）。只读。</p>
+<h3 id="首页与品牌时刻">首页与品牌时刻</h3>
+<h4 id="dropzone-放置区">DropZone 放置区</h4>
+<p>第一次用：Full（480×280）；有了往来稿 / 模板 / 最近比较：Compact（88 高）。2px 虚线 hare 边、radius-xl；拖入时 Macaw 边 ＋ macaw-tint 底。</p>
+<h4 id="modulecard-首页模块卡片">ModuleCard 首页模块卡片</h4>
+<p>首页模块：白底、2px swan 边、圆角 radius-l，没有灰色标题条；标题前 28px 插画，标题 18/900。三个模块外观一致，不用颜色区分。</p>
+<h4 id="emptycard-空卡片">EmptyCard 空卡片</h4>
+<p>72px 插画 + 一句标题 + 一句说明；往来稿、模板多一个「看看怎么用（30 秒）」。</p>
+<h4 id="illo-首页插画">illo 首页插画</h4>
+<p>illo/new、illo/lib、illo/tpl 三张 28px 扁平插画，72px 用在空卡片。规则见第 8 章「首页插画」。</p>
+<h4 id="demodialog-演示弹窗">DemoDialog 演示弹窗</h4>
+<p>模板 / 往来稿的 30 秒演示，用缩小的真实界面演出来。规则见第 6 章「模板 / 往来稿演示」。</p>
+<h4 id="modalheader-带对对的弹窗标题">ModalHeader 带对对的弹窗标题</h4>
+<p>弹窗标题前放一只小“对对”，用在审阅稿没写完、完成等品牌时刻的弹窗；工作中的弹窗不用。</p>
+<h4 id="mascotbubble-对对气泡">MascotBubble 对对气泡</h4>
+<p>“对对”说的一句话；一句短话，最多一个感叹号。规则见第 8 章「吉祥物“对对”」。</p>
+<h4 id="mascotpeek-首页探头">MascotPeek 首页探头</h4>
+<p>首页卡片边上探头的“对对”，不挡内容，“减少动态效果”时静止。</p>
+<h4 id="momenttoast-完成的瞬间">MomentToast 完成的瞬间</h4>
+<p>过半、全部看完等时刻的一次小庆祝：底部居中的气泡（圆角 radius-l 16）＋ 对对，停留后淡出，不打断阅读；“减少动态效果”时没有动画。</p>
+<h4 id="carecard-休息提醒">CareCard 休息提醒</h4>
+<p>连续工作很久时“对对”提醒休息，可关掉、可在设置里关闭。</p>
+<h4 id="dexcard-图鉴卡片">DexCard 图鉴卡片</h4>
+<p>“对对”图鉴里的一张卡片：插图 + 名称 + 一句说明，未解锁时剪影。</p>
+<h3 id="表单控件总表">表单控件总表</h3>
+<p><strong>不用浏览器的原生控件，也不用 iOS / 系统样式的控件。</strong> 开关、分段选择、复选框、单选钮、悬停提示都按 DocDiff 自己的写法：能点的有厚度（底边），选中用 Macaw。 <code>&lt;select&gt;</code>、<code>&lt;input type=range / checkbox / radio / number&gt;</code> 的样子由系统决定（展开的菜单、滑块、勾选框跟着 macOS / Windows 变），和 DocDiff 不是一套。界面里一律用下面的组件；原生元素只能出现在这些组件的实现里，并且外观全部由组件画。<code>&lt;details&gt;</code> 只留在出错页的“技术信息”。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>规格</th>
+<th>用在</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Select 下拉选择</td>
+<td>触发器 M 36（字 15/700）/ S 30（字 13/800）：白底、2px Swan、<code>radius-m</code>、16px 向下箭头 wolf；悬停 <code>hover</code> 底，展开 Macaw 边、箭头朝上，禁用 <code>side</code> 底 + hare 字。展开 = 无标题 Popover + MenuItem（40 高），在触发器下方 8px，宽 = 触发器宽、最少 160，放不下翻到上方；选中项 Macaw 字 + 右侧勾</td>
+<td>往来稿「换个比较」、图像缩放、OCR 识别语言、比较设置灵敏度</td>
+</tr>
+<tr>
+<td>TextInput 输入框</td>
+<td>L 48 / M 36 / S 30；白底、2px Swan、<code>radius-m</code>；悬停边框 hare，聚焦 Macaw（输入框用边框表示聚焦，不再加 3px 外框），出错 Cardinal 边 + 下方 12/700 说明，禁用 <code>side</code> 底；字 15/400（S 13/400），占位 hare；标签在上方 13/800 text-2（间距 8），说明在下方 12/400（间距 4）；右侧可放 KeyCap、清除按钮</td>
+<td>设置、导出、审阅人、审阅栏备注、模板名称</td>
+</tr>
+<tr>
+<td>NumberInput 数字</td>
+<td>TextInput M，居中、等宽数字，没有上下箭头；↑ ↓ 加减 1，超出范围变红并说明</td>
+<td>页码范围</td>
+</tr>
+<tr>
+<td>Textarea 多行</td>
+<td>TextInput 的多行形态，内边距 12 / 16，可上下拖高</td>
+<td>粘贴文字</td>
+</tr>
+<tr>
+<td>Checkbox 复选框</td>
+<td>20px、<code>radius-xs</code>、2px Swan + 4px Swan 底边；选中 Macaw 底 + <code>macaw-lip</code> 边和底边 + 白勾；文字在右侧 10px，整行可点</td>
+<td>“勾上后一起生效”的选项（弹窗、表单）；改了立刻生效的设置用 Switch</td>
+</tr>
+<tr>
+<td>Slider 滑块</td>
+<td>轨道 8px Swan，走过的一段 Macaw；圆钮 24px 白底 + 2px Swan + 3px 底边；值写在旁边的文字里；← → 每次 5%，Home / End</td>
+<td>图像「淡化」</td>
+</tr>
+<tr>
+<td>OptionCard 单选卡片</td>
+<td>一组几选一、每项有一句说明；选择钮和复选框同一写法（未选白底 + swan 底边，选中 Macaw + ✓）；卡片四边 2px，不带立体底边</td>
+<td>导出格式</td>
+</tr>
+<tr>
+<td>Switch 开关</td>
+<td>M 44×26（设置）、S 36×22（画布工具栏）两个尺寸；开 = Macaw</td>
+<td>立刻生效的开关</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>键盘：Select 聚焦后空格 / 回车 / ↓ 打开，↑ ↓ 移动，回车选中，Esc 关闭并回到触发器，输入首字母跳到对应项；读屏 Select 是 combobox + listbox，Checkbox 是 checkbox，Slider 是 slider（<code>aria-valuetext</code> 写“淡化 50%”）。</li>
+<li>选中色一律 Macaw；不用 <code>accent-color</code> 给系统控件染色。</li>
+<li>查找栏（FindBar）、改名框（NameField）保留各自组件，但边框、聚焦色和 TextInput 一致。</li>
+</ul>
+<h3 id="尺寸只有一种">尺寸只有一种</h3>
+<ul>
+<li>按钮只有 L 48 / M 36 / S 30，没有 28。</li>
+<li>ⓘ（InfoTip）只有一个尺寸：16px wolf 图标、24×24 点击区，不跟着旁边的字号变。</li>
+<li>文件类型标签只有 20 高。</li>
+<li>
+<p>视觉小于 24 的按钮（关键词的 ×、小图标按钮）都用透明扩展区补足 24×24。</p>
+</li>
+<li>
+<p><strong>开关。</strong> 保留 3px 立体底边；滑块在轨道上表面上下各留 2 居中：M 44×29、滑块 22；S 36×25、滑块 18。</p>
+</li>
+</ul></section><section id="c6" class="ch"><h2 id="6-模式与流程">6 模式与流程</h2>
+<h3 id="检查器和纸面是一体的">检查器和纸面是一体的</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>回应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>悬停清单里的一行</td>
+<td>纸上对应文字出现 <code>macaw-tint</code> 描边，地图上对应刻度变粗；不跳转</td>
+</tr>
+<tr>
+<td>点一行</td>
+<td>纸面滚过去，对应处闪一次（<code>dur-flash</code>）；这一行成为选中态；工具栏显示“第 7 / 19 处”</td>
+</tr>
+<tr>
+<td>点纸上的差异</td>
+<td>检查器滚到那一行并选中</td>
+</tr>
+<tr>
+<td>点筛选片</td>
+<td>清单、地图、上一处 / 下一处同时只看这一类。筛选片是唯一的筛选入口</td>
+</tr>
+<tr>
+<td>做出决定</td>
+<td>行尾出现 ✓ / ✕ / 待议，编号圆变成结论；审阅栏整条变色；<code>dur-advance</code> 后跳到下一处</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="反馈状态">反馈状态</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>状态</th>
+<th>表现</th>
+<th>时长</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>悬停</td>
+<td><code>hover</code> 底色或提亮</td>
+<td><code>dur-hover</code> 150ms</td>
+</tr>
+<tr>
+<td>按下</td>
+<td>底边 4px → 2px，整体下沉 2px</td>
+<td><code>dur-press</code> 100ms</td>
+</tr>
+<tr>
+<td>选中</td>
+<td>行和竖向导航（侧栏模式、设置页签）：白底 ＋ 2px <code>swan</code> ＋ 4px 底边，文字不变色；筛选片、单选卡片：<code>macaw-tint</code> ＋ Macaw 边；下拉菜单项：Macaw 字 ＋ 右侧勾；复选框：Macaw 底 ＋ 白勾</td>
+<td>150ms</td>
+</tr>
+<tr>
+<td>键盘焦点</td>
+<td>3px <code>macaw</code> 外框，偏移 2px；所有能聚焦的东西同一条规则，鼠标点击不出现（<code>:focus-visible</code>）。输入框聚焦时边框也变 Macaw</td>
+<td>即时</td>
+</tr>
+<tr>
+<td>弹出</td>
+<td>从 96% 放大到 100%，带一次轻微过冲</td>
+<td><code>dur-pop</code> 250ms</td>
+</tr>
+<tr>
+<td>提示</td>
+<td>底部居中的胶囊，停留后淡出</td>
+<td><code>dur-toast</code> 3.2s</td>
+</tr>
+</tbody>
+</table></div>
+<p>缓动 <code>cubic-bezier(.2,.8,.2,1)</code>。系统开启“减少动态效果”时，所有动画、闪烁、彩纸都关闭，状态直接切换。</p>
+<p>所有操作都能用键盘完成：↑ ↓ 换一处，R 拒绝，H 待议，A 接受，Esc 关闭浮层，⌘F 搜索纸面，⌃⌘S 收起 / 展开侧栏，⌥⌘I 收起 / 展开检查器。</p>
+<h3 id="危险操作与撤销">危险操作与撤销</h3>
+<ul>
+<li>会一次改掉很多结论或删除保存数据的操作（全部接受、全部拒绝、重置所有决定、清理审阅记录）先弹“确认弹窗”，写清影响数量，按钮写具体动作。</li>
+<li>能撤销的批量操作做完后，底部出现“撤销提示”，10 秒内点“撤销”或按 U，回到操作前的全部结论。</li>
+<li>单个决定不弹确认，按 U 撤销。删除保存的记录不可撤销，所以确认按钮用红色。</li>
+</ul>
+<h3 id="保存状态">保存状态</h3>
+<ul>
+<li>审阅结论、设置、最近比较都存在本机应用数据目录：先写临时文件再替换，保留上一份备份。</li>
+<li>存成功不打扰；存不进去时画布顶部出现“保存警告”，审阅栏标“未保存”，给“重试保存”；下一次保存成功后自动消失。</li>
+<li>任何用户数据都不能静默丢弃，不自动淘汰旧记录；清理由用户在“设置 → 审阅”里手动做，并且要确认。</li>
+</ul>
+<h3 id="弹出层-提示与撤销">弹出层、提示与撤销</h3>
+<ul>
+<li>弹出层跟着触发按钮滚动；按钮滚出它所在的滚动区就关闭。缩放原点在按钮那一角（<code>top right</code> 等）；向上弹出时从下沿长出来。</li>
+<li>提示条悬停或焦点在里面时暂停倒计时，离开后走完剩下的时间；首页删除的真正清除跟着一起暂停。</li>
+<li>撤销提示有作用范围：首页删除只在首页按 U 生效（进了比较页仍显示、按钮可点）；批量决定、沿用上轮只对同一对文件，做了下一步（单步决定、写备注、交换、换文件）就收起。</li>
+<li>
+<p>审阅连按：220ms 的跳转停顿里再按键，先完成跳转再作用到下一处。</p>
+</li>
+<li>
+<p><strong>折叠与展开。</strong> 审阅栏、分区（页眉 / 正文）、对对图鉴、「对方已解决 N 条」统一用 --dur-advance 的高度 + 透明度过渡；收起时动画放完再卸载内容。系统开了「减少动态效果」时直接切换。</p>
+</li>
+</ul>
+<h3 id="长列表">长列表</h3>
+<ul>
+<li>富文本和纯文本都只挂视口附近的段落，其余用量过的高度占位；选中文字时两端之间全部挂上，全选时挂载全文。</li>
+</ul>
+<h3 id="查找栏-组件-findbar">查找栏（组件 FindBar）</h3>
+<ul>
+<li>Ctrl / ⌘ + F 打开，浮在画布右上角；只搜当前模式里两侧的文档文字，按阅读顺序先左后右、从上到下。</li>
+<li>匹配用 Bee 浅底，当前这个用 Bee 实色，和差异的红、绿、蓝、紫都不冲突。没有匹配时输入框和“没有找到”用 Cardinal。</li>
+<li>焦点在输入框里时 A / R / H 等审阅快捷键不响应；Esc 关闭。图像、文件详情模式里没有查找。</li>
+</ul>
+<h3 id="文件片菜单-组件-filechipmenu">文件片菜单（组件 FileChipMenu）</h3>
+<ul>
+<li>点文件片弹出小菜单（靠左对齐、向下）：「换一个文件…」「存为往来稿」。粘贴文字（没有文件路径）的比较只有前一项；往来稿的工具栏是版本片，没有文件片。</li>
+<li>把文件拖到文件片上仍是直接替换，不经过菜单。</li>
+</ul>
+<h3 id="版本链-起名-删除">版本链：起名、删除</h3>
+<ul>
+<li>每一行悬停或键盘聚焦时，右侧的进度换成「…」；菜单里「起名…」「删除这一版」。起名时这一行变成 Macaw 边框的输入框，下面一行小字写“回车保存 · Esc 取消 · 清空就只显示文件名”。</li>
+<li>有名称时这一行写“V3 对方 名称”，没名称时写文件名；工具栏版本片始终只写编号，名称在悬停提示里。</li>
+<li>删除后重新编号，撤销提示写“已删除 V3，后面的版本已重新编号”；只剩两版时删除项置灰，悬停说明原因。</li>
+<li>
+<p>「换个比较」用两个 Select S，选项和版本链同一写法：V 编号（我方 Macaw、对方 Fox，900）+ 我方 / 对方（12/800 text-2）+ 名称；收起时名称放不下就省略，悬停提示写全名。菜单浮在弹出层上面，不把弹出层撑高。</p>
+</li>
+<li>
+<p><strong>起名时输入框占满一行。</strong> 进入「起名…」后，提示「回车保存 · Esc 取消 · 清空就只显示文件名」写在行下面；编辑行右侧不给进度和「…」留白（Figma VersionRow State=Editing）。</p>
+</li>
+</ul>
+<h3 id="审阅栏与设置页">审阅栏与设置页</h3>
+<ul>
+<li>
+<p><strong>审阅栏收起</strong>：审阅栏可以收成 40 高的细栏（ReviewBar Collapsed）。点纸面上不是修订的地方、审阅栏右上角收起按钮、Esc（输入框里先失焦）收起；点一处修订、检查器一行、细栏、↑ ↓ 展开。收起时 A / R / H 照常生效，细栏按结论变色。收起状态记在本机。</p>
+</li>
+<li>
+<p><strong>审阅栏</strong>（组件 ReviewBar）：编号圆 + 位置 + 差异摘录（和纸面同一写法：墨色字 + 文中高亮 + 线型）+ 备注输入框（TextInput S 30，可选，写进 Word 批注，键帽 N）+ 拒绝 / 待议 / 接受三个 Button M 36，键帽跟在文字后。以前写的“三个小按钮”以 1.9.7 实际为准改为 M 36。</p>
+</li>
+<li><strong>设置页</strong>：每页以区块标题开头；选项之间不画线，选项间距 16、区块间距 32；说明文字最多一行，其余进 ⓘ（风险页、导出弹窗同样）。名单编辑（我方成员、关键词）是胶囊 + TextInput M 36 + Button M 36「添加」，同一行同高。</li>
+<li><strong>画布区块标题右侧的显示开关</strong>（只看有变化的段落 / 行）：Switch S + 13/800 text-2。</li>
+</ul>
+<h3 id="文件名规则编辑器">文件名规则编辑器</h3>
+<ul>
+<li>组件 NameField / NameTag。标签可以拖动换位置：按住移动 4px 才拖起；拖起的标签跟手、带 shade 投影和 Macaw 描边，原位置 35% 透明；落点是 2px Macaw 插入线，只出现在两个标签之间或文字的字与字之间；Esc 取消。键盘：焦点在标签上按 Alt+← / →，越过相邻一个标签。</li>
+<li>「插入」区的按钮可以拖进框里，样子同上；点一下仍插在光标处。</li>
+<li>标签之间的文字框按实际字宽量宽度，不按字符数估算。</li>
+</ul>
+<h3 id="快捷键">快捷键</h3>
+<ul>
+<li>有快捷键的按钮，悬停提示统一写成「名称 · 快捷键」（如「交换左右 · ⇧⌘S」，模式按钮第二行写说明）；没有快捷键的只写名称。悬停提示用组件 Tooltip（不用系统提示框），快捷键用 KeyCap。</li>
+<li>按 <code>?</code>（首页、比较页都可以；输入框里不触发）弹出快捷键速查（组件 KeysModal），和 设置 · 快捷键 同一张表，两栏、Kbd 样式；设置里那一页顶部写“随时按 ? 打开这张表”。</li>
+</ul>
+<h3 id="格式变化太密">格式变化太密</h3>
+<ul>
+<li>不改比较逻辑。只在富文本、修订审阅里：格式变化 ≥ 10 处、占全部差异一半以上时，变更列表顶部出现提示「N 处是格式变化」；其中 6 成以上是同一类整段字体（字号）变化时说“多数是整段字体（字号）不同”。</li>
+<li>「只看文字修改」= 关掉「检测格式变化」；提示变成一行「已隐藏 N 处格式变化 · 恢复」。只对这一对文件，换文件后格式检测恢复、重新判断；点过「恢复」或手动打开过格式检测的那一对文件不再提示。</li>
+</ul>
+<h3 id="模板-往来稿演示">模板 / 往来稿演示</h3>
+<ul>
+<li>模板 / 往来稿的空卡片里「看看怎么用（30 秒）」，有内容后标题旁的播放图标按钮；不自动弹出（组件 DemoDialog）。</li>
+<li>用真实界面样式演出来：弹窗里是缩小的 DocDiff 画面，模拟光标（<code>dur-demo-move</code>）、点击波纹（<code>dur-flash</code>）、镜头推近（<code>dur-demo-camera</code>），每步一句字幕；中英文、深色模式跟着应用。</li>
+<li>每步约 8 秒，底部步骤点可点，可暂停 / 重播。“减少动态效果”时不自动播放、没有光标和镜头，一步一张静态画面（这一步的最后状态），点步骤点切换。</li>
+<li>模板 3 步：新建模板 → 只拖进对方的文件 → 自动认出模板并比较。往来稿 4 步：存为往来稿 → 加入新版本 → 版本链里选任意两版 → 「上轮」提示和条款历史。文件名、内容都是虚构示例。</li>
+</ul>
+<h3 id="审阅稿-定稿与完成页">审阅稿、定稿与完成页</h3>
+<h4 id="审阅稿与定稿">审阅稿与定稿</h4>
+<ul>
+<li><strong>手动开始。</strong> 做决定只记在 DocDiff 里；点「生成审阅稿」（工具栏 Outline Blue M，或完成页主按钮）才写文件。开始后这一对文件自动同步；往来稿的新一轮再点一次。</li>
+<li><strong>只属于修订审阅。</strong> 富文本、纯文本等模式不显示、不检查、不写盘。</li>
+<li><strong>状态只看“写好了没有”。</strong> Word 打开着但决定都写进去了，仍是绿点；只有还有决定没写进去、或有处写不进时才变黄 / 红。</li>
+<li><strong>只有真的写好了，才说“要发给对方的就是这份”。</strong> 被 Word 占着、写不进去、还没开始，完成页各有说法，不暗示可以发送。</li>
+<li><strong>定稿是谈完后的干净版。</strong> 有待议时生成定稿降为文字按钮“谈完后：生成定稿…”；弹窗里待议和没决定的处分开说。</li>
+<li><strong>只响应这一次点击。</strong> 换了文件或开始新的一轮后，不重放之前的请求。</li>
+</ul>
+<h4 id="完成页">完成页</h4>
+<ul>
+<li>品牌时刻：标题 32/900、DoneStat、彩纸只在第一次出现。</li>
+<li>打开文件不离开完成页：“打开审阅稿”“在文件夹中显示”、生成定稿后都留在完成页；只有“回去再看看”或 Esc 回到审阅。</li>
+<li>文件单独一行（FileRow，中间省略）；定稿用 DoneFinal，长文件名不撑出卡片。</li>
+<li>有待议时副标题写“已看完 N 处修订，M 处待议”。</li>
+<li>还没生成审阅稿时只留一行状态“结论已保存在 DocDiff 里 ⓘ”，原来的说明框收进 ⓘ。</li>
+</ul>
+<h4 id="对方-word-里的结构性修订">对方 Word 里的结构性修订</h4>
+<p>对方修订删除的整行、被删的段落标记按“接受全部修订”处理：整行不存在（表格空了连表一起去掉）；段落标记被删时本段并入下一段，没有内容就整段去掉，不跨单元格合并。读文件和写审阅稿共用同一条规则（<code>trackedStructure.ts</code>）。</p>
+<h4 id="审阅稿没写完">审阅稿没写完</h4>
+<ul>
+<li>有决定还没写进审阅稿时，状态片显示“保存中”，不显示“已保存”；完成页、导出弹窗都不把它当成“可以发给对方”的文件。</li>
+<li>离开界面后照样写完；只有写不进去（Word 占用、被改过、移走、文件夹写不进、出错）时才弹窗，正常情况不打扰。</li>
+<li>弹窗沿用带对对的弹窗标题（36px，think）、文件行、按钮；每份审阅稿一行：文件行 + “N 个决定没写进去 · 原因”，原因用状态片同一套说法。正文第一句加粗（“不要把它发给对方”），第二句是 13px 次要说明（怎么补）。</li>
+<li>退出时最多等 5 秒写完；写不完才问“仍然退出 / 先不退出”。主按钮是“先不退出”（有风险的选项不用绿色）；关闭按钮和 Esc = 先不退出。</li>
+<li>写不进去的审阅稿记为“待补写”：重启弹一次“上次有决定没写进审阅稿”；再打开这次比较时自动补写（状态片“保存中”，弹出层写“上次离开时有 N 个决定没写进去，正在补写…”），写好后记录清掉。</li>
+<li>启动时这张弹窗底部有复选框「以后启动时不再提示」（Checkbox，默认不勾，见 Figma G6）。勾上后关掉弹窗（「知道了」、×、Esc 都算），这几份审阅稿以后启动时不再弹；新的待补写照常提示。1.9.5 起只在没写进去的决定数没变多时保持安静：数字变多（又有新的决定没写进去）就当作新情况，启动时重新提示。只是不再提示，记录还在：再打开这次比较时仍自动补写，补写成功后清掉；审阅稿被移走或删掉时，从状态片重新生成。离开后后台写不进去、退出前写不完这两张不加这个选项。</li>
+</ul>
+<h4 id="批注">批注</h4>
+<p>读两份 Word 文件里已有的批注（含回复、“已解决”）。只读，不参与差异匹配；只在富文本、修订审阅里显示，纯文本、图像、OCR 不显示。</p>
+<ul>
+<li><strong>身份色，不用差异色。</strong> 我方 Macaw、对方 Fox，和往来稿版本编号同一套；对方稿里我方成员写的批注是「我方 · 内部」（Bee 字 + 提醒图标）。批注不用四种差异色，也不用留意黄。</li>
+<li><strong>谁是我方。</strong> 作者和审阅人、设置 · 审阅 ·「我方成员」名单里的名字一样（不分空格大小写）算我方，其他算对方；名单只在本机。单条批注可以在卡片里改归属（只影响这一对文件）。没署名的算对方。</li>
+<li><strong>纸面（CommentMark、CommentPin）。</strong> 被批注的文字下面 2px Wolf 点线（用下边框，和删除线、下划线叠在一起都看得清），悬停 / 打开时 hover 浅底。纸边每段一个批注标，数字是条数，颜色按作者（有对方的就是对方）；打开时浅底。富文本两栏各画各的（我方稿的批注在左栏）；修订审阅只有一张纸，我方稿的批注画在修改后文档的同样文字上，文字被改过就挂到对应修订上。修订审阅里，被批注的文字被修订换掉时，换回来的原文、被删掉的字（删除线）也画点线；整段按决定去掉时原位置留一行占位：虚线框、高 30、radius-s、内边距 4 / 12，13/700 text-2，不用斜体，写“这一段按你的决定已去掉，批注还在”，点它等于点批注标，批注标照常挂着；两份文字一样、只有批注时照常显示纸面，顶部 info 提示一行。</li>
+<li><strong>卡片（CommentCard）。</strong> 点批注标、点线文字、检查器里的行打开；无标题 Popover 样式，宽 340，同一时间只开一张（同一段几条依次列出）。标题下面一行「批注的文字」+ CommentMark（一行，放不下省略；落在被删的字上时写被删的字并加删除线）。一条批注 + 它的回复一张卡片：回复缩进 16、左边 2px Swan 竖线；我的回复是 Macaw 竖线。对方已解决的默认收起。只能回复对方稿里对方的批注，回复生成审阅稿时写成 Word 里同一条批注下的回复，不标“已解决”。批注落在被删的文字上、批注来自我方稿时，卡片里多一行说明。</li>
+<li><strong>检查器「批注 N」。</strong> 是一个筛选片，0 不显示；N = 对方没解决的 + 我方全部。分组（SectionHeader · Group，无图标）：同事批过、被对方改了 → 对方批注（未回复在前）→ 对方已解决 N 条（收起）→ 我方批注 → 没有修订的地方。行 = AuthorTag + 作者 + “条款 · 状态”，下面一行被批注的文字（CommentMark 12px），正文最多两行，正文被截断时才有悬停提示，选中态和差异行一样。「全部」里，有批注的差异行尾多一个小批注标。</li>
+<li><strong>审阅栏。</strong> 审到某处修订时，第二行提一条最相关的批注（同事批过被改了 &gt; 对方未回复 &gt; 对方已回复 &gt; 我方），「查看」「回复」；审完最后一处还有没打开过的“没有修订的地方”的批注时提“还有 N 条批注不在修订上”。批注不计入审阅进度。</li>
+<li><strong>发出去之前。</strong> 完成页写“对方有 N 条批注还没回复”（info，「去看看」= 检查器切到「批注」），只提醒不拦。审阅稿里有我方内部批注时，画布顶部和完成页用 warn 提示，「不带入…」弹窗确认一次（Checkbox 列出每条，默认全勾，主按钮蓝色）；「保留」后这一对文件不再提示。</li>
+<li><strong>导出。</strong> 定稿去掉全部批注，生成前在弹窗里写明去掉几条（对方 / 我方）；审阅记录存档保留全部批注和回复；比对报告附批注清单，内部批注单独一节。重新排版的修订稿只写你的决定和备注。</li>
+</ul></section><section id="c7" class="ch"><h2 id="7-文字与命名">7 文字与命名</h2>
+<h3 id="标题只有四级">标题只有四级</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>样式</th>
+<th>结构</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>页面 / 弹窗标题</td>
+<td><code>title</code> 22 / 900</td>
+<td>文字（＋右上角关闭）</td>
+<td>导出审阅结果、设置</td>
+</tr>
+<tr>
+<td>区块标题</td>
+<td><code>section</code> 13 / 800，<code>text-2</code></td>
+<td>文字 ＋ 计数胶囊（可选）＋ 右侧最多一个操作</td>
+<td>差异 19、原始文档、审阅人</td>
+</tr>
+<tr>
+<td>分组标题</td>
+<td><code>group</code> 12 / 800，<code>text-2</code></td>
+<td>只有文字，滚动时吸顶</td>
+<td>第二条 费用与支付、页眉</td>
+</tr>
+<tr>
+<td>行</td>
+<td><code>body-strong</code> 15 / 700，<code>eel</code></td>
+<td>前置标记 ＋ 文字 ＋ 后置信息</td>
+<td>富文本 19、120 → 198 ⚠</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>区块标题和分组标题<strong>不带图标</strong>。图标只出现在导航项、按钮和状态标记上。</li>
+<li>同一级标题在每一栏长得一样，任何面板都不能自创标题样式。</li>
+<li>标题不加句号、冒号、感叹号。</li>
+</ul>
+<h3 id="命名规则">命名规则</h3>
+<ul>
+<li>用名词，2–4 个字，最多 6 个；不用“的”，尽量不用“与 / 和”。</li>
+<li>同一个东西在每个地方叫同一个名字。</li>
+<li>计数放在标题后的胶囊里，不写在括号里；筛选后显示“8 / 19”。</li>
+<li>按钮写动作：“导出”“复制摘要”“开始比较”，不写“确定”。</li>
+</ul>
+<h3 id="定名">定名</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>旧名</th>
+<th>定名</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>差异概览 · 变更列表</td>
+<td>差异（概览变成筛选片）</td>
+</tr>
+<tr>
+<td>修订列表</td>
+<td>修订</td>
+</tr>
+<tr>
+<td>需要留意（面板）</td>
+<td>筛选片“需要留意”</td>
+</tr>
+<tr>
+<td>比较范围与条件</td>
+<td>比较范围</td>
+</tr>
+<tr>
+<td>批量处理</td>
+<td>“…”菜单：全部接受 / 全部拒绝</td>
+</tr>
+<tr>
+<td>识别置信度</td>
+<td>识别质量</td>
+</tr>
+<tr>
+<td>版面对比 · 页面</td>
+<td>页面</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="术语表">术语表</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>词</th>
+<th>意思</th>
+<th>不要说</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>差异</td>
+<td>比较模式里找到的不同</td>
+<td>变更、改动、区别</td>
+</tr>
+<tr>
+<td>修订</td>
+<td>修订审阅里等你决定的差异</td>
+<td>修改记录</td>
+</tr>
+<tr>
+<td>修改</td>
+<td>一种差异类型：原文被替换</td>
+<td>—</td>
+</tr>
+<tr>
+<td>需要留意</td>
+<td>命中金额、期限、关键词规则的差异</td>
+<td>风险、警告</td>
+</tr>
+<tr>
+<td>原始文档 / 修改后文档</td>
+<td>两份文件</td>
+<td>左 / 右、旧 / 新、A / B</td>
+</tr>
+<tr>
+<td>接受 / 拒绝 / 待议</td>
+<td>三种审阅决定</td>
+<td>同意、驳回</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="文案">文案</h3>
+<ul>
+<li>数字带单位：“19 处差异”“第 7 / 19 处”“3 页”。</li>
+<li>提示先说发生了什么，再给一个办法：“读不了这个文件。它可能有密码，换一份试试。”</li>
+<li>庆祝只用一句短话加一个感叹号：“过半了！还剩 9 处”“全部看完了！”</li>
+<li>
+<p>不用“您”，用“你”；不用“请”开头的命令句。</p>
+</li>
+<li>
+<p><strong>我方 / 对方。</strong> 和右侧版本归属有关的文案按身份切换「我方 / 对方」。会改写用户文件的操作，提示写清会变什么（如修订作者）、不会变什么（文件名、位置），并且和实际行为一致。</p>
+</li>
+</ul>
+<h3 id="说明文字-菜单与提示">说明文字、菜单与提示</h3>
+<ul>
+<li>说明文字最多一行，多的放进“ⓘ”（InfoTip）。</li>
+<li>菜单 = 无标题的 Popover + MenuItem，上下各留 8px；“…”菜单宽 260。放不下时紧贴按钮上方 8px 弹出，按实际高度。</li>
+<li>弹窗或弹出层开着时，键盘快捷键和菜单栏快捷键都不作用到后台（全屏切换除外）。</li>
+<li>撤销提示在的时候，新的提示叠在它上面，不吞掉。</li>
+<li>设置每页一屏放下：通用、审阅、审阅稿与定稿、风险、快捷键、存储、关于与更新。</li>
+</ul>
+<h3 id="英文">英文</h3>
+<p>美式英语，界面一律句首大写（含按钮、分组标题，不再用 CSS 全大写），术语用律师圈说法。日期、相对时间按 <code>Intl</code> 格式化。对方看得到的文字（审阅稿批注、报告）中性、专业，待议批注写 “Open for discussion”。自动检查：<code>node scripts/check-en.mjs</code>（术语、禁用词、全角标点）、<code>scripts/shots-19-en.cjs</code>（漏翻；<code>PSEUDO=1</code> 加长 40% 查溢出）。</p>
+<h4 id="风格指南">风格指南</h4>
+<ol>
+<li><strong>短</strong>：按钮 1–3 个词，以动词开头（Create redline、Copy summary）。说明最多一行，多的放进 ⓘ。</li>
+<li><strong>你</strong>：对用户用 you。DocDiff 不自称 we；必要时直接说 DocDiff。</li>
+<li><strong>主动语态，用缩写</strong>：can’t、won’t、you’re。</li>
+<li><strong>报错 = 发生了什么 + 怎么办</strong>：</li>
+<li>例：“Couldn’t open this file. It may be password-protected — try opening it in Word first.”</li>
+<li>不说 sorry，不说 please，不说 successfully。</li>
+<li><strong>少讲原理</strong>：内部机制（对齐算法、区块数、哈希）不出现在界面上；需要时放进 ⓘ。</li>
+<li><strong>标点</strong>：</li>
+<li>文件名、按钮名用弯引号 “ ”。</li>
+<li>破折号 — 少用。</li>
+<li>列表不加句号；完整句子加句号。</li>
+<li><strong>数字、日期、大小</strong>：</li>
+<li>一律用 <code>Intl</code> 按系统地区格式化：Oct 26；跨年时 Oct 26, 2025；2 min ago；1.2 MB。</li>
+<li>单复数用 <code>Intl.PluralRules</code>。</li>
+<li><strong>长度</strong>：英文按比中文长 40% 预留。会换行的地方在设计里标明，其余单行省略并带悬停全名。</li>
+<li><strong>大写</strong>：分组标题不再用 CSS 全大写（现在英文会变成 COMPARISON MODES），改为句首大写的 13/800 小标题。</li>
+<li><strong>对方看得到的文字</strong>（批注、报告）：<ul>
+<li>中性、专业，不带对对的语气。</li>
+<li>不出现 DocDiff 的界面用语。</li>
+</ul>
+</li>
+</ol>
+<h4 id="核心术语表">核心术语表</h4>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>中文</th>
+<th>英文</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原始文档 / 修改后文档</td>
+<td>Original / Revised</td>
+<td></td>
+</tr>
+<tr>
+<td>对方 / 我方</td>
+<td>Counterparty / You（界面）· our side（文件名、批注）</td>
+<td></td>
+</tr>
+<tr>
+<td>比较（动词 / 名词）</td>
+<td>Compare / Comparison</td>
+<td></td>
+</tr>
+<tr>
+<td>差异、处</td>
+<td>Change(s)</td>
+<td>“No changes found”；不再混用 difference</td>
+</tr>
+<tr>
+<td>差异地图</td>
+<td>Change map</td>
+<td></td>
+</tr>
+<tr>
+<td>修订（Word 里的）</td>
+<td>Tracked change</td>
+<td></td>
+</tr>
+<tr>
+<td>模式：富文本 / 纯文本 / 修订审阅 / 图像 / OCR 文本 / 文件详情</td>
+<td>Formatted / Plain text / Review / Visual / OCR text / File info</td>
+<td></td>
+</tr>
+<tr>
+<td>接受 / 拒绝</td>
+<td>Accept / Reject</td>
+<td></td>
+</tr>
+<tr>
+<td>待议（状态 / 按钮 / 计数）</td>
+<td>Open / Keep open / {n} open items</td>
+<td>避免和“打开文件”的 Open 混淆：按钮写 Keep open</td>
+</tr>
+<tr>
+<td>备注</td>
+<td>Note</td>
+<td></td>
+</tr>
+<tr>
+<td>批注（Word）</td>
+<td>Comment</td>
+<td></td>
+</tr>
+<tr>
+<td>审阅稿 / 生成审阅稿</td>
+<td>Redline / Create redline</td>
+<td></td>
+</tr>
+<tr>
+<td>定稿 / 生成定稿</td>
+<td>Clean copy / Create clean copy</td>
+<td></td>
+</tr>
+<tr>
+<td>审阅记录存档</td>
+<td>Review record</td>
+<td></td>
+</tr>
+<tr>
+<td>比较报告</td>
+<td>Comparison report</td>
+<td></td>
+</tr>
+<tr>
+<td>往来稿 / 一轮 / 版本</td>
+<td>Negotiation / Round / Version（V3）</td>
+<td>“Save as negotiation”，“V2 → V3”</td>
+</tr>
+<tr>
+<td>模板</td>
+<td>Template</td>
+<td></td>
+</tr>
+<tr>
+<td>最近比较</td>
+<td>Recent</td>
+<td></td>
+</tr>
+<tr>
+<td>需要留意</td>
+<td>Needs attention</td>
+<td></td>
+</tr>
+<tr>
+<td>比较范围</td>
+<td>Scope</td>
+<td></td>
+</tr>
+<tr>
+<td>审阅人 / 修订作者</td>
+<td>Reviewer / Author of changes</td>
+<td></td>
+</tr>
+<tr>
+<td>页眉 / 正文 / 页脚 / 脚注</td>
+<td>Header / Body / Footer / Footnotes</td>
+<td></td>
+</tr>
+<tr>
+<td>导出 / 复制摘要</td>
+<td>Export / Copy summary</td>
+<td></td>
+</tr>
+<tr>
+<td>撤销</td>
+<td>Undo</td>
+<td></td>
+</tr>
+<tr>
+<td>新建比较 / 示例合同</td>
+<td>New comparison / Sample contract</td>
+<td></td>
+</tr>
+<tr>
+<td>设置分页</td>
+<td>General · Review · Redline &amp; clean copy · Risk · Shortcuts · Storage · About &amp; updates</td>
+<td>左侧页签用短名 Redlines、About，页签不折行；页面里的区块标题写全名</td>
+</tr>
+<tr>
+<td>对对（吉祥物）</td>
+<td>Diffy</td>
+<td>首页彩蛋改为键入 “diffy”</td>
+</tr>
+<tr>
+<td>默认文件名</td>
+<td><code>{name} - our comments</code>（审阅稿）· <code>{name} - clean</code>（定稿）</td>
+<td>中文仍是 -我方意见 / -定稿</td>
+</tr>
+</tbody>
+</table></div></section><section id="c8" class="ch"><h2 id="8-品牌">8 品牌</h2>
+<p>DocDiff 的品牌只有三样东西：<strong>标志</strong>、<strong>字标</strong>和吉祥物 <strong>“对对”</strong>。它们画的是同一个角色：一张会笑的纸。所有文件都在 <code>docs/brand/</code> 里，与安装包里的应用图标是同一份图形（<code>build/icon.png</code>、<code>build/icon-win.png</code>、<code>renderer/src/assets/logo-mark.svg</code>）。</p>
+<p><img alt="DocDiff 标志" src="brand/Logos/logo-mark.svg" /></p>
+<h3 id="标志的构成">标志的构成</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>部分</th>
+<th>画法</th>
+<th>颜色</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>底板</td>
+<td>824 × 824 圆角方块，圆角 190（边长的 23%）</td>
+<td>Feather <code>#58cc02</code></td>
+</tr>
+<tr>
+<td>立体底边</td>
+<td>底板下方露出 28（边长的 3.4%），和按钮的 4px 底边同一个意思</td>
+<td>Feather 底边 <code>#58a700</code></td>
+</tr>
+<tr>
+<td>高光</td>
+<td>顶部一道弧形，白色 10%</td>
+<td><code>#ffffff</code> 10%</td>
+</tr>
+<tr>
+<td>纸</td>
+<td>一张，446 × 535，圆角 50，居中摆正，右上角折角；下面露出 24 的纸边</td>
+<td>白 <code>#ffffff</code>，纸边 <code>#46a302</code>，折角 <code>#89e219</code></td>
+</tr>
+<tr>
+<td>眼睛</td>
+<td>两只椭圆眼（92 × 104），各带一个白色高光</td>
+<td>Eel <code>#4b4b4b</code></td>
+</tr>
+<tr>
+<td>笑脸</td>
+<td>一道 52 粗的弧线：左半红、右半绿，两头圆，中间无缝相接</td>
+<td>Cardinal <code>#ff4b4b</code>、Feather <code>#58cc02</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>含义</strong>（标志 A）：一张会笑的纸，笑脸本身就是一红一绿两段差异——一眼是“对对”，也一眼是“比较”。缩到 16px 时只剩两只眼睛和红绿一笑，仍然认得出。标志里只用多邻国色板，不加渐变（macOS 应用图标的底色渐变除外，见下）。</p>
+<h3 id="版本">版本</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>用途</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Logos/logo-mark.svg</code></td>
+<td>界面里的图形标志：首页顶栏、侧栏标题行、关于</td>
+<td>824 × 852，带立体底边，透明背景</td>
+</tr>
+<tr>
+<td><code>Logos/wordmark.svg</code></td>
+<td>横排字标：首页顶栏、文档封面、网站</td>
+<td>标志 + “DocDiff”，文字已转曲线</td>
+</tr>
+<tr>
+<td><code>Logos/wordmark-white.svg</code></td>
+<td>放在 Feather 绿、深色或照片背景上</td>
+<td>只把字改成白色，标志不变</td>
+</tr>
+<tr>
+<td><code>Logos/app-icon-macos.svg</code> / <code>-1024.png</code></td>
+<td>macOS 应用图标（<code>build/icon.png</code>）</td>
+<td>满版方形，由系统裁成圆角；底色 <code>#6ad80f → #52c000</code> 竖向渐变，底部 94px 厚边</td>
+</tr>
+<tr>
+<td><code>Logos/app-icon-windows.svg</code> / <code>-1024.png</code></td>
+<td>Windows、Linux 应用图标（<code>build/icon-win.png</code>）</td>
+<td>圆角方块留边，放大 1.13 倍居中</td>
+</tr>
+</tbody>
+</table></div>
+<p><img alt="字标" src="brand/Logos/wordmark.svg" /></p>
+<h3 id="字标">字标</h3>
+<ul>
+<li>字体 Nunito 900，字色 Feather <code>#58cc02</code>，字距 −2%。</li>
+<li>比例：标志高 1，字号 0.62，标志和字之间 0.16。</li>
+<li>界面里的尺寸：首页顶栏 26px，侧栏标题行 22px。</li>
+<li>首页顶栏的字标左边缘和下面内容（最宽 1080、左右 32）的左边缘对齐；窗口窄时 Mac 上退到红绿灯右侧，不和红绿灯重叠。顶栏高度不变。</li>
+<li>侧栏顶部：Windows 字标和收起按钮同一行；Mac 第一行留给红绿灯，只放收起按钮，字标在第二行。模式列表上面不写「比较模式」小标题。</li>
+<li>只写 “DocDiff”，D 和 D 大写，中间不加空格；中文场合也不翻译。</li>
+<li>副标题（如首页的“离线文档比对”）用 12/800、次要灰，放在字标右侧基线对齐，不属于字标本身。</li>
+</ul>
+<h3 id="留白与最小尺寸">留白与最小尺寸</h3>
+<ul>
+<li>四周留白至少是标志高度的 25%，里面不放任何文字或图形。</li>
+<li>图形标志在界面里不小于 20px 高；字标不小于 20px 高。16px 及以下（任务栏、网页图标）一律用应用图标，由系统渲染。</li>
+<li>打印时图形标志不小于 8mm。</li>
+</ul>
+<h3 id="颜色与背景">颜色与背景</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>背景</th>
+<th>用哪个</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>白色、Polar、浅灰</td>
+<td><code>wordmark.svg</code></td>
+</tr>
+<tr>
+<td>深色界面（<code>surface</code> 深色 <code>#131f24</code>）</td>
+<td><code>wordmark.svg</code>，绿色字在深底上对比度足够</td>
+</tr>
+<tr>
+<td>Feather 绿、彩色、照片</td>
+<td><code>wordmark-white.svg</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="不要">不要</h3>
+<ul>
+<li>不要改标志里的任何颜色，也不要换成单色或描边版本。</li>
+<li>不要拉伸、压扁、旋转整个标志，也不要拆开两张纸单独用。</li>
+<li>不要给标志加投影、外发光或描边（应用图标由系统加的阴影除外）。</li>
+<li>不要把字标换成其他字体或改字重，不要在字标后面加口号。</li>
+<li>不要把绿色字标放在 Feather 绿上。</li>
+</ul>
+<h3 id="吉祥物-对对">吉祥物“对对”</h3>
+<p>“对对”就是标志里那张纸：白纸、绿色折角、两只眼睛，多了两只绿色手臂和小脚。开心时的笑脸和标志一样，是一红一绿两段。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>表情</th>
+<th>文件</th>
+<th>什么时候出现</th>
+<th>尺寸</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>开心</td>
+<td><code>Mascot/duidui-happy.svg</code></td>
+<td>首页（配一句话的气泡）</td>
+<td>124</td>
+</tr>
+<tr>
+<td>思考</td>
+<td><code>Mascot/duidui-think.svg</code></td>
+<td>比较中、识别中</td>
+<td>96</td>
+</tr>
+<tr>
+<td>欢呼</td>
+<td><code>Mascot/duidui-cheer.svg</code></td>
+<td>没有差异、审阅完成</td>
+<td>96 / 120</td>
+</tr>
+<tr>
+<td>犯困</td>
+<td><code>Mascot/duidui-sleepy.svg</code></td>
+<td>等待 OCR、已取消</td>
+<td>96</td>
+</tr>
+<tr>
+<td>尴尬</td>
+<td><code>Mascot/duidui-oops.svg</code></td>
+<td>读不了文件、出错</td>
+<td>96</td>
+</tr>
+</tbody>
+</table></div>
+<p><img alt="欢呼" src="brand/Mascot/duidui-cheer.svg" /></p>
+<ul>
+<li>表情只有这五种，不改身体和配色。1.9 起可以换手臂、视线、嘴型、眨眼，配小道具（同一时间最多一件），动作表见下面「对对出来走走」。</li>
+<li>动画只用位移、旋转、缩放（≤ 6%）、换手臂和眨眼；单次 ≤ 1.2 秒，不循环抖动（打盹的 2px 呼吸除外）。“减少动态效果”时只显示静态图。</li>
+<li>不出现在纸面旁边、菜单和工具栏里。弹窗里只在标题左侧放一个 36px 的静态对对。</li>
+<li>每次出现最多配一句短话；非用户触发的出场 30 秒内最多一次。</li>
+</ul>
+<h3 id="对对出来走走">对对出来走走</h3>
+<p>原则：工作时安静陪伴，只在“开始、等待、完成、你主动找它”的时候出来。设置 · 通用「让对对出来走走」默认开；关掉后只保留 1.8 已有的出场（第一次用的首页、比较中、出错、完成、无差异），不带新动作和道具，弹窗里也不出现。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>位置与尺寸</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首页</td>
+<td>底栏左侧上沿，72，露出约 60%（窗口 &lt; 1100 只露头、不显示气泡）</td>
+<td>随机出场 + 一句话（4 秒后淡出）；拖文件时看向放置区“放这儿！”；两份到齐跳一下；3 分钟没动戴睡帽打盹</td>
+</tr>
+<tr>
+<td>审阅过半 / 最后一处</td>
+<td>检查器右下角、底部摘要行上沿，56，1.5 秒后缩回</td>
+<td>挥手 / 跳一下；连续快速决定（&lt; 0.8 秒一次）时等停下；“过半了”文字提示保留</td>
+</tr>
+<tr>
+<td>完成页</td>
+<td>原位置 120</td>
+<td>两种欢呼随机一种；有待议时“思考 + 放大镜”</td>
+</tr>
+<tr>
+<td>没有差异</td>
+<td>空状态 96</td>
+<td>欢呼，标题“一字不差”</td>
+</tr>
+<tr>
+<td>完成一件事的瞬间</td>
+<td>提示条左边，44，1.2 秒</td>
+<td>导出：纸飞机；生成审阅稿：盖章；生成定稿：学士帽；复制摘要：剪贴板。出错的提示不加</td>
+</tr>
+<tr>
+<td>等待</td>
+<td>全屏等待里 96</td>
+<td>0–5 秒思考，5 秒看手表，15 秒擦汗；OCR 拿放大镜</td>
+</tr>
+<tr>
+<td>关心一下你</td>
+<td>右下角卡片</td>
+<td>前台连续 2 小时提醒一次，一天最多两次，“今天不提醒”；审阅中途不打断</td>
+</tr>
+<tr>
+<td>弹窗</td>
+<td>标题左侧 36，静态</td>
+<td>表情按弹窗选：需要谨慎的（PDF 密码、批量接受 / 拒绝 / 清空）用思考；生成定稿没有待议时欢呼、有待议时思考；其余开心</td>
+</tr>
+<tr>
+<td>关于与更新</td>
+<td>版本行左侧 48</td>
+<td>已是最新版本时挥一次手</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>动作库（20）</strong>：探头、挥手、眨眼、跳一下、看过去 + 指、转一圈、打盹；伸懒腰、打哈欠、看手表、擦汗、鼓掌、扔纸飞机、盖章、戴学士帽、举剪贴板、戴墨镜、递一杯水、举奖杯、捧蛋糕。</p>
+<p><strong>道具</strong>：线宽 2–2.5，描边 <code>#4b4b4b</code>，只用品牌色；同一时间最多一件；不用文字、商标或宗教符号。</p>
+<p><strong>频率</strong>：非用户触发的出场 30 秒内最多一次；同一种成功提示 30 秒内最多一次。</p>
+<p><strong>节日</strong>：22 个节日 + “我们的纪念日”，对所有人出现；宗教节日只用中性道具和通用祝福；日期在本机算，每年不固定的内置 2026–2036 年日期表（<code>scripts/gen-holidays.mjs</code>）。</p>
+<p><strong>彩蛋与里程碑</strong>：点它、连点 5 下、长按 2 秒、首页键入 duidui（英文 diffy）、连续 20 处不停、切到深色模式、第 10 / 100 / 1000 份。不写说明，等用户自己碰到。</p>
+<p><strong>图鉴</strong>：设置 · 关于与更新 底部“对对图鉴（n / 52）”，同页展开；没见过的是灰色剪影 + 半句提示；记录只存本机，“重置图鉴”在 设置 · 存储。</p>
+<h3 id="对对-探头-图鉴-等待-彩蛋">对对：探头、图鉴、等待、彩蛋</h3>
+<ul>
+<li>首页探头露出约 60%（宽窄窗口一样）。</li>
+<li>图鉴里没见过的对对只画轮廓线（1.5px Hare），不填色，名字照旧显示“？？？”。</li>
+<li>等待超过 5 秒：先看一眼表（15 秒时擦一把汗），然后举起小牌子；牌子下方 Bee 浅底的提示条每 6 秒换一条技巧（约 12 条）；“减少动态效果”时不换。</li>
+<li>晚安对对：23 点后、深色模式，首页对对戴睡帽，气泡“夜深了，比完这份早点休息。”，每晚最多一次。图鉴里它替代了原来的“墨镜”彩蛋，总数仍是 52。</li>
+<li>金色对对：52 个都见过后，只在关于页出现金色描边的对对，图鉴标题旁加 Bee 浅底徽章「★ 全部集齐」。</li>
+<li>关于页写“对对从某年某月某日开始陪你”（本机第一次打开的日期）。</li>
+<li>两份一字不差时撒 30 片彩纸，只在第一次，跟着彩纸开关。</li>
+</ul>
+<h3 id="图标库">图标库</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>组</th>
+<th>文件</th>
+<th>规格</th>
+<th>用在</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>侧栏模式图标</td>
+<td><code>Modes/mode-*.svg</code></td>
+<td>24px 彩色圆角方块（圆角 7，2px 底边）+ 白色线条（修订审阅用深色线）</td>
+<td>侧栏导航项</td>
+</tr>
+<tr>
+<td>首页模式插画</td>
+<td><code>Modes/home-*.svg</code></td>
+<td>30px 彩色小插画</td>
+<td>首页功能列表</td>
+</tr>
+<tr>
+<td>界面图标</td>
+<td><code>Icons/*.svg</code></td>
+<td>16 网格、1.6 线宽，界面里放大到 20px（等于 2px 线）；圆头圆角，单色跟随文字</td>
+<td>按钮、工具栏、菜单、提示</td>
+</tr>
+<tr>
+<td>文件徽标</td>
+<td><code>Files/file-*.svg</code></td>
+<td>DOCX Macaw、PDF Cardinal、TXT Hare</td>
+<td>首页放置区</td>
+</tr>
+</tbody>
+</table></div>
+<p>模式颜色固定：富文本 Macaw、纯文本 Wolf、修订审阅 Bee、图像 Feather、OCR 文本 Beetle、文件详情 Fox。新增界面图标先在 <code>Icons/</code> 里找；没有时按同一网格和线宽画，加进图标库后再用。</p>
+<h3 id="标志-a">标志 A</h3>
+<p>一张纸、两只眼睛、红绿一笑（见「标志的构成」）。应用图标、图形标志、字标和对对的笑脸都换成这一版；旧的“两张纸”不再使用。</p>
+<h3 id="首页插画">首页插画</h3>
+<ul>
+<li>三张 28px 扁平插画（<code>illo/new</code>、<code>illo/lib</code>、<code>illo/tpl</code>），72px 用在空卡片（同一张图放大）。纸张用中性色（<code>surface</code> 底、<code>swan</code> 描边，跟着深色变量）；每张只有一个带底边的小圆章 / 印章用品牌色：新比较 Feather 绿“＋”、往来稿 Macaw 蓝“⇄”、模板 Fox 橙印章（底边 <code>fox-lip</code>）。只作插画，不代表含义。</li>
+</ul>
+<h3 id="颜色与触感预算">颜色与触感预算</h3>
+<p>颜色和立体底边都要“花钱”。超出预算的设计不能上线。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>预算</th>
+<th>结果页上限</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>实心绿</td>
+<td>1 个</td>
+<td>导出；审阅时是“接受”</td>
+</tr>
+<tr>
+<td>立体底边</td>
+<td>2 处</td>
+<td>按钮和当前选中项；筛选片、行、格子都是平的</td>
+</tr>
+<tr>
+<td>饱和色块</td>
+<td>2 块</td>
+<td>模式图标、实心按钮；差异色只在 8px 圆点和 22px 编号圆上</td>
+</tr>
+<tr>
+<td>带边框元素</td>
+<td>12 个</td>
+<td>只在平面交界处和浮层上</td>
+</tr>
+<tr>
+<td>黄色</td>
+<td>只用于小图标和计数</td>
+<td>不做面板底色</td>
+</tr>
+</tbody>
+</table></div>
+<p>首页、空状态、完成页是品牌时刻，预算放宽。</p>
+<h3 id="对对-和品牌时刻">“对对”和品牌时刻</h3>
+<p>性格集中在“开始”和“完成”，工作时安静陪伴。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>时刻</th>
+<th>表达</th>
+<th>预算</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首页</td>
+<td>“对对”和一句话、彩色模式图标、蓝色“选择文件”、48 高的“开始比较”</td>
+<td>宽松</td>
+</tr>
+<tr>
+<td>比较中 / 空状态</td>
+<td>“对对”换表情 ＋ 一句话 ＋ 一个按钮</td>
+<td>中等</td>
+</tr>
+<tr>
+<td>工作中</td>
+<td>只在按钮、选中项、模式图标上保留多邻国的形状</td>
+<td>严格</td>
+</tr>
+<tr>
+<td>做出决定</td>
+<td>审阅栏变色、结论弹出、可选提示音</td>
+<td>瞬时</td>
+</tr>
+<tr>
+<td>完成</td>
+<td>“对对”欢呼、彩色统计卡、可选彩纸</td>
+<td>宽松</td>
+</tr>
+</tbody>
+</table></div>
+<p>“对对”的表情：开心（首页）· 思考（比较中、识别中）· 欢呼（没有差异、审阅完成）· 尴尬（读不了文件、出错）· 犯困（等待 OCR、已取消）。它不出现在纸的旁边。</p></section><section id="c9" class="ch"><h2 id="9-走查与流程">9 走查与流程</h2>
+<p>“浑然一体”靠流程保证。</p>
+<h3 id="规则">规则</h3>
+<ul>
+<li><strong>单一来源。</strong> 颜色、字号、间距、圆角、阴影、时长只在 <code>tokens.json</code> 定义一次；<code>renderer/src/styles.css</code> 顶部由它生成。新增 token 要过设计评审。</li>
+<li><strong>组件只有一个实现。</strong> 行、筛选片、区块标题、弹出层各只有一份代码。新功能先用已有组件组合，组合不出来再提新组件。</li>
+<li><strong>截图矩阵。</strong> 每次发版截 6 个界面（首页、比较中、结果页、审阅、完成、设置）× 浅色 / 深色 × 中文 / 英文 × 宽 / 窄，共 48 张，和上一版并排比对；任何没预期的变化都要说明。</li>
+<li><strong>预算检查。</strong> 脚本统计每屏的立体底边、饱和色块、带边框元素和字体样式数量，超出第 8 章「颜色与触感预算」就不能合并。</li>
+<li><strong>变量和控件检查。</strong> <code>check-tokens-usage</code>、<code>check-native-controls</code>、<code>audit-ds</code> 三个脚本都过了才能发版；截图矩阵另外截“下拉展开、输入框聚焦、复选框选中、滑块拖动”四张，因为这些状态静态截图看不到。</li>
+<li><strong>不再打补丁。</strong> 新规则直接写进对应章节，不在文末按版本追加；界面要和规范不一样时，先改规范（这份文字和 Figma），再改界面。</li>
+</ul>
+<h3 id="上线前清单">上线前清单</h3>
+<ol>
+<li>三栏内容从同一条线开始，56 和 96 两条线上没有错位。</li>
+<li>每个功能都在第 4 章「功能归属」表里的位置。</li>
+<li>平面内部没有多余的边框，分组靠分组标题和间距。</li>
+<li>同一级标题结构一致；区块标题和分组标题没有图标。</li>
+<li>能点的有立体底边，不能点的没有；结果页最多一个实心绿。</li>
+<li>颜色没有兼职：黄色只表示需要留意，差异色只出现在差异上。</li>
+<li>字号、字重、间距、圆角都来自 token；字重只有 400 / 700 / 800 / 900。</li>
+<li>用词都在术语表里，没有“变更”“改动”。</li>
+<li>检查器和纸面的悬停、点选、筛选双向一致。</li>
+<li>每个操作 100ms 内有回应，并且能用键盘完成。</li>
+<li>空状态有“对对”、一句话和一个操作；报错说清楚怎么了、怎么办。</li>
+<li>两侧栏收起 / 展开后布局不跳动，快捷键和状态记忆有效。</li>
+<li>深色模式、英文界面、窄窗口各看过一遍，没有文字被截断；用一对开头相同、结尾不同的长文件名看过工具栏。</li>
+<li>macOS 红绿灯、Windows 标题栏按钮不压任何内容：侧栏展开、收起、全屏三种状态各看一遍（截图时模拟窗口按钮的位置）。</li>
+<li>会改掉多处结论或删除数据的操作都先确认、写清数量；批量改结论做完能撤销。</li>
+<li>模拟磁盘写不进去时，界面出现保存警告和“未保存”；恢复后自动补存；任何数据都没有被静默删除。</li>
+<li>图像、OCR 用一份 300 页以上的文件看过：先出现范围确认；只比一段时画布顶部写明范围；页码按原文件。</li>
+<li>界面里没有系统原生控件：每个下拉展开一次、每个输入框聚焦一次，看到的都是组件库里的样子。</li>
+<li>同一种组件只有一种样子：选中态、焦点框、按钮 / 输入框高度、ⓘ、开关和标签尺寸都对得上组件库。</li>
+<li>批注只用身份色（我方 Macaw、对方 Fox、内部 Bee），没有借用差异色和留意黄；有批注的文件在富文本、修订审阅、检查器里各看一遍。</li>
+<li>类型标签只用 TypeBadge（首页放置区的大文件图标除外）；英文设置页签不折行；check-en 不放过 difference(s)。</li>
+</ol></section><section id="c10" class="ch"><h2 id="10-版本记录">10 版本记录</h2>
+<ul>
+<li><strong>5.1</strong>（DocDiff 2.0.2）：设计系统梳理——Figma 变量补齐到 122 个，和代码 token 完全一致（新增 shade、glint、doc-<em>、img-chip-</em>、swan-strong 共 13 个颜色和 8 个时长），每个变量写上用途；组件里写死的界面颜色绑定变量（对对、插画和 macOS 红绿灯保持固定色）；新增 <code>npm run tokens:figma</code> 检查 Figma 快照；补状态变体（Button M 号的悬停 / 按下 / 焦点，IconButton、Switch、MenuItem、Seg、FilterChip、FileChip 的焦点 / 禁用，ModuleCard 悬停，DropZone 拖入，VersionRow 编辑）；组件页新增「用法 · 这样用 / 别这样用」10 条和「设计 ↔ 代码对照」；78 个组件说明末尾写代码位置；新增维护文档 <code>docs/DESIGN-SYSTEM.md</code>（含贡献规则）。2.0.0 带来的规则（Figma「规范 Guidelines」第 11 节）：齿轮只代表应用设置、比较参数叫「比较选项」用滑杆图标；工具栏左组文件片 + 导航、右组次要 | 主操作；筛选片固定两行；双栏画布的文件标签行就是标题行；折叠统一 220ms；多页签弹窗固定高度；弹出层内容左右 16；并排卡片底栏同高；开关滑块居中；我方 / 对方文案随身份切换、提示与实际行为一致。</li>
+<li><strong>5.0</strong>（DocDiff 2.0）：组件库整理——Figma 组件页按本章 7 组重排、描述按本章重写；全部颜色、文字、圆角、间距绑定变量和文字样式（新增 9 个文字样式）；禁用按钮保留立体底边；NavItem 左右 12；FindBar 48；纸上条款标题 18；MomentToast 圆角 16；DropZone 边框 2；Switch 改成轨道带底边；Seg、Checkbox、OptionCard 的选择钮去掉 iOS / 系统样式，改成带底边的 DocDiff 写法；新增 Tooltip 替代系统提示框；TypeBadge 固定 48；新增 AlignChip、MoveTag、ClauseHistory、SaveThreadDialog、ReviewBar Collapsed。按话题重排成 10 章，正文不再标版本；新增第 3 章「平台」；第 5 章每个组件一节，和 Figma 组件页一一对应。组件对齐的 7 处选择（Figma「方案 · 2.0 · 规范 5.0」）：Seg 统一高 36、字 13、选中字 macaw-ink；禁用按钮一律 swan 底、hare 字；OptionCard 四边 2px、不带立体底边；首页模板 / 往来稿行的名字和最近比较一样 800 / eel；检查器分组标题左缩 12，和编号圆左边对齐；Notice 标题 13；TypeBadge 固定宽 48。</li>
+<li><strong>4.4</strong>（DocDiff 1.9.9）：首页顶栏字标和内容左边对齐；侧栏两个平台都显示字标、去掉「比较模式」；文件名规则编辑器拖动（NameTag 新增 Dragging、NameField 新增 Dragging）。</li>
+<li><strong>4.3</strong>（DocDiff 1.9.8）：1.9.7 组件库走查后对齐——审阅栏按钮 M 36、备注进组件；设置页写法；英文设置页签短名；比较范围叫「更改」；Fox 橙字列入品牌例外；修订审阅占位行按 H8；上线前清单第 21 条；组件库几处间距、字号、宽度修正。</li>
+<li><strong>4.2</strong>（DocDiff 1.9.5，1.9.6 补充修订审阅里批注的显示和卡片里的“批注的文字”）：新增「批注」一节和 AuthorTag、CommentPin、CommentMark、CommentCard 四个组件、comment 图标；上线前清单第 20 条；启动时的“没写进审阅稿”：勾了“不再提示”后，没写进去的决定数变多时重新提示。</li>
+<li><strong>4.1</strong>（DocDiff 1.9.4）：表单控件进组件库、不用原生控件；选中态（竖向导航白底卡片）、焦点框 3px、按钮 / 输入框 / ⓘ / 开关 / 标签尺寸各定一种；间距刻度加 6，间距、控件高度、颜色只用变量，新增提示条边框、遮罩、实心底白字变量，删掉 <code>--r-*</code> 旧名；检查扩到颜色、间距、控件高度、原生控件；删掉“英文按钮全大写”的旧规则；启动时的“没写进审阅稿”提示可以勾“以后启动时不再提示”。来自 1.9.3 现状走查（<code>docs/AUDIT-DS-1.9.4.md</code>）。</li>
+<li><strong>4.0</strong>（DocDiff 1.9.3）：按话题重排，规则内容不变；新增首页白色卡片与插画、第一次用的首页、快捷键、格式变化太密、模板 / 往来稿演示；去掉 1.9.1 的“首页模块色”和 <code>beetle-lip</code> 变量（<code>fox-lip</code> 留给模板插画的印章底边）。</li>
+<li><strong>3.3</strong>（1.9.1）：首页三个模块与模块色、下划线页签、查找栏、文件片菜单、版本起名与删除、底部层级、字号 / 圆角 / 时长全部回到变量。1.9.2 补“审阅稿没写完”。</li>
+<li><strong>3.2</strong>（1.9）：标志 A、“对对出来走走”、英文风格指南与术语表、弹出层与提示的动效细节。</li>
+<li>随 DocDiff 1.9 生效。设计稿在 Figma「方案 · 1.9 · 对对出来走走」M1–M14 和「方案 · Logo 新创意」A。</li>
+<li><strong>3.1</strong>（1.8）：审阅稿与定稿、完成页、首页两种布局、说明与菜单、长列表按需挂载五组规则和 12 个新组件。</li>
+<li>3.1 时 Figma「规范 Guidelines · 1.8 新增规则」和「组件 · 1.8 新增组件」与当时的「1.8 新增规则」一节一致；4.0 起这些规则并入对应话题。</li>
+<li><strong>3.0.1 / 3.0.2</strong>（1.7.1 / 1.7.3）：侧栏收起时的工具栏、macOS 红绿灯区域、文件片；确认弹窗、撤销提示、保存警告、页码范围四个组件，以及“危险操作”“保存状态”“页面模式的范围”三条规则。</li>
+<li>3.0 取代《设计语言 v2.0》（1.6.2）和《组件标准 v1.0》（1.6.1）。</li>
+</ul></section>
+<section id="map" class="ch"><h2>设计 ↔ 代码</h2><div class="scroll"><table class="stack">
+<thead>
+<tr>
+<th>Figma 组件</th>
+<th>代码文件</th>
+<th>样式类名</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DiffDot</td>
+<td>ui.tsx</td>
+<td><code>.dot</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DiffBadge</td>
+<td>ChangeList.tsx</td>
+<td><code>.rk</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>CountPill</td>
+<td>Panels.tsx</td>
+<td><code>.cnt</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>KeyCap</td>
+<td>ui.tsx（Kbd）</td>
+<td><code>.kbd</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>TypeBadge</td>
+<td>ui.tsx（TypeTag）</td>
+<td><code>.badge</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Switch</td>
+<td>ui.tsx</td>
+<td><code>.switch</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ProgressBar</td>
+<td>ui.tsx</td>
+<td><code>.progress</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>IconButton</td>
+<td>ui.tsx</td>
+<td><code>.ibtn</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ScrollBar</td>
+<td>styles.css</td>
+<td><code>::-webkit-scrollbar</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Button</td>
+<td>ui.tsx</td>
+<td><code>.btn</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Seg</td>
+<td>ui.tsx</td>
+<td><code>.seg</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Select</td>
+<td>Form.tsx</td>
+<td><code>.sel-t</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>SelectOption</td>
+<td>Form.tsx</td>
+<td><code>.sel-opt</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>TextInput</td>
+<td>Form.tsx</td>
+<td><code>.tin</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>NumberInput</td>
+<td>Form.tsx</td>
+<td><code>.tin（type=number）</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Textarea</td>
+<td>Form.tsx</td>
+<td><code>.tin（textarea）</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Checkbox</td>
+<td>Form.tsx</td>
+<td><code>.cbx</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Slider</td>
+<td>Form.tsx</td>
+<td><code>.sld</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>OptionCard</td>
+<td>Form.tsx</td>
+<td><code>.opt-card</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>NameTag</td>
+<td>NameEditor.tsx</td>
+<td><code>.field 里的标签</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>NameField</td>
+<td>NameEditor.tsx</td>
+<td><code>.field</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>SectionHeader</td>
+<td>App.tsx</td>
+<td><code>.sh</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Row</td>
+<td>ChangeList.tsx</td>
+<td><code>.drow</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>NavItem</td>
+<td>App.tsx</td>
+<td><code>.nav-item</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>FilterChip</td>
+<td>Panels.tsx</td>
+<td><code>.fchip</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>MenuItem</td>
+<td>Popover.tsx</td>
+<td><code>.menu-item</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>FileRow</td>
+<td>Library.tsx</td>
+<td><code>.file-row</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>RecentRow</td>
+<td>Library.tsx</td>
+<td><code>.lib-row</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>VersionRow</td>
+<td>Thread.tsx</td>
+<td><code>.ver-row</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Tabs</td>
+<td>SettingsModal.tsx</td>
+<td><code>.set-tabs</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Toolbar</td>
+<td>App.tsx</td>
+<td><code>.tbar</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>FileChip</td>
+<td>App.tsx</td>
+<td><code>.filechip</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>FileChipMenu</td>
+<td>Popover.tsx + App.tsx</td>
+<td><code>.pop-menu</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Paper</td>
+<td>views/RichView.tsx</td>
+<td><code>.cell / .line-frame</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DiffMark</td>
+<td>DocBlock.tsx</td>
+<td><code>.mk</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>FindBar</td>
+<td>FindBar.tsx</td>
+<td><code>.findbar</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>RangeLine</td>
+<td>PageRangeGate.tsx</td>
+<td><code>.range-line</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>PageRangeGate</td>
+<td>PageRangeGate.tsx</td>
+<td><code>.empty-state</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ChangeMap</td>
+<td>ChangeMap.tsx</td>
+<td><code>.changemap</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>LoadingBar</td>
+<td>App.tsx</td>
+<td><code>.progress.indeterminate</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>AlignChip</td>
+<td>views/RichView.tsx</td>
+<td><code>.align-chip</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>MoveTag</td>
+<td>DocBlock.tsx</td>
+<td><code>.movetag</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Modal</td>
+<td>Modal.tsx</td>
+<td><code>.modal</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Popover</td>
+<td>Popover.tsx</td>
+<td><code>.pop</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>PopoverOption</td>
+<td>ui.tsx（Opt）</td>
+<td><code>.opt</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>VersionPopover</td>
+<td>Thread.tsx</td>
+<td><code>.ver-pop</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>InfoTip</td>
+<td>ui.tsx（Info）</td>
+<td><code>.qtip</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Notice</td>
+<td>ui.tsx（Notice）</td>
+<td><code>.nt</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ConfirmDialog</td>
+<td>Modal.tsx</td>
+<td><code>.modal（确认用法）</code></td>
+<td>用 Modal 实现，没有单独组件</td>
+</tr>
+<tr>
+<td>UndoToast</td>
+<td>App.tsx</td>
+<td><code>.toast</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>SaveWarning</td>
+<td>App.tsx</td>
+<td><code>.rb-unsaved</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>UnsavedTag</td>
+<td>App.tsx</td>
+<td><code>.rb-unsaved</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>KeysModal</td>
+<td>SettingsModal.tsx（快捷键页签）</td>
+<td><code>.keys-table</code></td>
+<td>已合并：快捷键改在设置页签里</td>
+</tr>
+<tr>
+<td>SaveThreadDialog</td>
+<td>Thread.tsx</td>
+<td><code>.save-th</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>Tooltip</td>
+<td>Tooltip.tsx</td>
+<td><code>.tip</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ContextMenu</td>
+<td>—</td>
+<td><code>—</code></td>
+<td>仅设计稿：代码里没有右键菜单</td>
+</tr>
+<tr>
+<td>ReviewBar</td>
+<td>App.tsx</td>
+<td><code>.review-bar</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DraftChip</td>
+<td>DraftChip.tsx</td>
+<td><code>.draft-chip</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DoneStat</td>
+<td>views/RedlineView.tsx</td>
+<td><code>.done-stat</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DoneFinal</td>
+<td>views/RedlineView.tsx</td>
+<td><code>.done-final</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>AuthorTag</td>
+<td>Comments.tsx</td>
+<td><code>.who</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>CommentPin</td>
+<td>Comments.tsx</td>
+<td><code>.cm-pin</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>CommentMark</td>
+<td>Comments.tsx</td>
+<td><code>.cm-mark</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>CommentCard</td>
+<td>Comments.tsx</td>
+<td><code>.cm-item</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ClauseHistory</td>
+<td>App.tsx</td>
+<td><code>.clause-hist</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DropZone</td>
+<td>App.tsx</td>
+<td><code>.drop</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ModuleCard</td>
+<td>Library.tsx</td>
+<td><code>.mod-card</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>EmptyCard</td>
+<td>App.tsx</td>
+<td><code>.empty-card</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>illo/new</td>
+<td>Library.tsx</td>
+<td><code>.mod-illo</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>illo/lib</td>
+<td>Library.tsx</td>
+<td><code>.mod-illo</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>illo/tpl</td>
+<td>Library.tsx</td>
+<td><code>.mod-illo</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DemoDialog</td>
+<td>Demo.tsx</td>
+<td><code>.demo-dlg</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>ModalHeader</td>
+<td>Modal.tsx</td>
+<td><code>.modal-head</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>MascotBubble</td>
+<td>Mascot.tsx</td>
+<td><code>.mascot-pop</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>MascotPeek</td>
+<td>MascotScenes.tsx</td>
+<td><code>.home-peek / .review-peek</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>MomentToast</td>
+<td>MascotScenes.tsx</td>
+<td><code>.moment</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>CareCard</td>
+<td>MascotScenes.tsx</td>
+<td><code>.care-card</code></td>
+<td>已实现</td>
+</tr>
+<tr>
+<td>DexCard</td>
+<td>Dex.tsx</td>
+<td><code>.dex-card</code></td>
+<td>已实现</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="ops" class="ch"><p>规范内容见 <code>docs/design-standard.md</code>（当前 5.1）。这份文件只讲这套系统怎么维护：东西放在哪、怎么保持同步、怎么改、怎么查。</p>
+<h3 id="1-四层各放在哪">1 四层各放在哪</h3>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>内容</th>
+<th>唯一来源</th>
+<th>其它地方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原则与品牌</td>
+<td>定位、原则、语气、对对、庆祝时刻</td>
+<td><code>design-standard.md</code> 第 1、7、8 章</td>
+<td>Figma「规范 Guidelines」「品牌 Brand」</td>
+</tr>
+<tr>
+<td>基础</td>
+<td>颜色（浅 / 深）、间距、圆角、尺寸、时长、文字样式</td>
+<td><code>docs/design-tokens.json</code></td>
+<td>代码：<code>styles.css</code> 顶部，由 <code>npm run tokens</code> 生成；Figma：变量（Color 两种模式、Spacing、Radius、Size、Duration）</td>
+</tr>
+<tr>
+<td>组件与模式</td>
+<td>78 个组件、状态、用法</td>
+<td><code>design-standard.md</code> 第 5、6 章</td>
+<td>Figma「组件 Components」：组件、「用法 · 这样用 / 别这样用」、「设计 ↔ 代码对照」；代码：<code>renderer/src/components</code></td>
+</tr>
+<tr>
+<td>运作</td>
+<td>同步、版本、贡献、统计</td>
+<td>本文件</td>
+<td><code>docs/DESIGN-CODE-MAP.md</code>、<code>docs/figma-variables.json</code></td>
+</tr>
+</tbody>
+</table>
+<p>文字规范和 Figma 不一致时，以 <code>design-standard.md</code> 为准，并同时改 Figma。</p>
+<h3 id="2-同步-保证三边一致">2 同步：保证三边一致</h3>
+<table>
+<thead>
+<tr>
+<th>检查</th>
+<th>命令</th>
+<th>查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>token → CSS</td>
+<td><code>npm run tokens:check</code></td>
+<td><code>styles.css</code> 顶部的变量和 <code>design-tokens.json</code> 一致</td>
+</tr>
+<tr>
+<td>代码不写死数值</td>
+<td><code>node scripts/check-tokens-usage.mjs</code></td>
+<td>颜色、间距、控件高度、时长只用变量</td>
+</tr>
+<tr>
+<td>不用系统原生控件</td>
+<td><code>node scripts/check-native-controls.mjs</code></td>
+<td>表单控件都走组件</td>
+</tr>
+<tr>
+<td>英文文案</td>
+<td><code>node scripts/check-en.mjs</code></td>
+<td>每条中文都有英文</td>
+</tr>
+<tr>
+<td><strong>Figma 变量 ↔ token</strong>（2.0.2 新增）</td>
+<td><code>npm run tokens:figma</code></td>
+<td><code>docs/figma-variables.json</code>（Figma 快照）和 <code>design-tokens.json</code> 的名字、浅色 / 深色值、数值完全一致</td>
+</tr>
+</tbody>
+</table>
+<p><strong>改了 Figma 变量以后：</strong> 重新导出快照：在 Figma 插件环境里运行 <code>scripts/figma-export-variables.js</code>（Claude 用 Figma 连接器就能跑），把返回的 JSON 存成 <code>docs/figma-variables.json</code>，再跑 <code>npm run tokens:figma</code>。</p>
+<p><strong>改了 token 以后：</strong> 先改 <code>design-tokens.json</code>，跑 <code>npm run tokens</code>，再在 Figma 里改对应变量，最后重新导出快照。三步做完 <code>tokens:figma</code> 才会通过。</p>
+<p><strong>组件和代码：</strong> <code>docs/DESIGN-CODE-MAP.md</code> 记着每个 Figma 组件对应的代码文件和类名。Figma 组件说明的最后一行也写了「代码：…」。改组件时两边一起改，表也一起改。没有用 Figma Code Connect（需要 Organization 或 Enterprise 方案）。</p>
+<h3 id="3-版本">3 版本</h3>
+<ul>
+<li>设计系统有自己的版本号，写在 <code>design-standard.md</code> 开头和第 10 章，Figma 封面同步。</li>
+<li>规则或组件有增删改：次版本 +1（5.0 → 5.1）。只是修正说明、补示例：不升版本，在第 10 章当前版本下追加一句。</li>
+<li>每个 DocDiff 版本发布前，第 10 章要写清这一版设计系统改了什么。</li>
+</ul>
+<h3 id="4-贡献规则-新增-评审-停用">4 贡献规则：新增、评审、停用</h3>
+<p>DocDiff 现在是一个人维护、Claude 协助，所以流程很短，但每一步都不跳。</p>
+<ol>
+<li><strong>提出。</strong> 先看能不能用现有组件加变体解决。不能，才新增组件。</li>
+<li><strong>出方案。</strong> 在 Figma 建方案页「方案 · 版本号 · 主题（待确认）」，每条写现状 / 改后对照，用组件库实例拼，不用截图。</li>
+<li><strong>评审。</strong> 逐条确认（弹窗问「采用 / 不改」）。确认后方案页标「已确认，待实施」。</li>
+<li><strong>实施。</strong> 代码、Figma 组件、规范文字、对照表一起改；跑第 2 节全部检查和测试。新组件必须有：说明、所有状态变体、「代码：」一行、至少一条「这样用 / 别这样用」。</li>
+<li><strong>归档。</strong> 发布后方案页标「已上线 x.y.z」，移到「归档」分隔页之后，合并成一个版本一页。</li>
+<li><strong>停用。</strong> 组件不再用：说明第一行写「已停用（版本）：改用 …」，从对照表标「停用」，下一个次版本从组件页移到「归档 · 停用组件」。不直接删，避免旧设计稿断链。</li>
+</ol>
+<h3 id="5-统计">5 统计</h3>
+<p>每次发版前在 Figma 里统计一次（让 Claude 用连接器跑）：
+- 每个组件有多少实例（设计稿里用得多的先保证质量）。
+- 从没被用过的组件（考虑停用或补示例）。
+- 被拆开的组件：名字和组件一样、却是普通框的图层（说明有人“魔改”了）。</p>
+<p>2.0.2 的结果：
+- 用得最多：Button 398、IconButton 273、TypeBadge 215、Row 118、NavItem 92。
+- 没被任何设计稿用到的组件有 26 个（Modal、Popover、Tabs、FindBar、DemoDialog、对对的几个卡片等）。大多是因为它们只出现在组件页和规范图示里；ContextMenu 是唯一一个代码里也没有实现的。
+- 被拆开的：结果页主组件里的 SectionHeader、Paper 是普通框，不是实例。</p>
+<h3 id="6-已知差距-留给后续版本">6 已知差距（留给后续版本）</h3>
+<ul>
+<li>状态变体：2.0.2 补了 Button（M 号）、IconButton、Switch、MenuItem、Seg、FilterChip、FileChip、ModuleCard、DropZone、VersionRow 的悬停 / 按下 / 焦点 / 禁用 / 编辑；L、S 号按钮和其它组件还没补齐。</li>
+<li>「这样用 / 别这样用」先做了 10 条，覆盖最容易用错的组件；其余组件按需补。</li>
+<li>ContextMenu 只有设计稿；要么实现，要么停用。</li>
+<li>结果页主组件里拆开的 SectionHeader、Paper 改回实例。</li>
+</ul></section>
+<footer>DocDiff 设计系统 5.1 · 由 scripts/gen-ds-site.py 生成 · Figma「DocDiff 设计规范」</footer>
+</main></div>
+<script>
+{const mL=document.getElementById('mL'),mD=document.getElementById('mD');
+const set=d=>{document.body.classList.toggle('dk',d);mL.setAttribute('aria-pressed',String(!d));mD.setAttribute('aria-pressed',String(d));};
+mL.addEventListener('click',()=>set(false));mD.addEventListener('click',()=>set(true));
+const links=[...document.querySelectorAll('nav a')];const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id));}},{rootMargin:'0px 0px -70% 0px'});
+document.querySelectorAll('main > section').forEach(s=>io.observe(s));
+for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}
+</script>
+</body></html>
