@@ -47,6 +47,8 @@ import { pairName } from './lib/pairName';
 import { DraftSync, cleanStem, type DraftState, type DraftBehind, flushDrafts, onDraftBackground, pendingDrafts, mutePending } from './lib/draft/client';
 import { DraftChip, REASON } from './components/DraftChip';
 import { DemoDialog, type DemoKind } from './components/Demo';
+import { TutorialDialog } from './components/Tutorial';
+import { DropZone, FilePill, MODES, sideLabel, docStat, ModeItem, ReviewBar, UndoToastView, DoneStats, VERDICT_FB, VERDICT_SHORT, type Side } from './components/Shell';
 import { KeysModal } from './components/SettingsModal';
 import { TemplatesCard, TemplateCompareDialog, MatchNotice, RecentRow, EmptyCard } from './components/Library';
 import { ThreadsList, VersionChip, AddVersionDialog, HintLine, ClauseHistory } from './components/Thread';
@@ -55,17 +57,8 @@ import { chime, warmChimes } from './lib/chime';
 import { type Library, type Template, type TplVersion, type Thread, type ThreadVersion, type Side as LibSide, type Round, type LibFile, EMPTY_LIB, loadLibrary, loadRounds, saveLibrary, putFile, readVersion, fingerprint, pick, versionLabel, stemOf, live, uid, UNDO_MS, defaultPair, roundOf, matchThreads, dropVersion } from './lib/library';
 
 const api = (window as any).api;
-type Side = 0 | 1;
-const sideLabel = (s: Side) => t(s ? '修改后文档' : '原始文档');
 // 每个模式有自己的颜色：侧栏的模式图标、首页功能图标都用它
-const MODES = [
-  { label: '富文本', icon: <I.ModeRich />, g: <I.GlyphRich />, c: 'macaw' },
-  { label: '纯文本', icon: <I.ModePlain />, g: <I.GlyphPlain />, c: 'wolf' },
-  { label: '修订审阅', icon: <I.ModeRedline />, g: <I.GlyphRedline />, c: 'bee' },
-  { label: '图像', icon: <I.ModeImage />, g: <I.GlyphImage />, c: 'feather' },
-  { label: 'OCR 文本', icon: <I.ModeOcr />, g: <I.GlyphOcr />, c: 'beetle' },
-  { label: '文件详情', icon: <I.ModeDetails />, g: <I.GlyphDetails />, c: 'fox' },
-];
+
 
 // ---------- 设置持久化 ----------
 interface Prefs {
@@ -119,7 +112,7 @@ function loadPrefs(): Prefs {
 function textFile(text: string, side: Side): FileInfo {
   const data = new TextEncoder().encode(text);
   const now = Date.now();
-  return { path: '', name: t(side ? '粘贴的文字（修改后）.txt' : '粘贴的文字（原始）.txt'), ext: 'txt', size: data.length, mtime: now, birthtime: now, data };
+  return { path: '', name: t(side ? '粘贴的文字（修改后）.txt' : '粘贴的文字（原始）.txt'), ext: 'txt', size: data.length, mtime: now, birthtime: now, data, pasted: true };
 }
 /** 示例合同里我方批注的作者（scripts/make-samples.mjs 的 OURS） */
 const SAMPLE_OURS = '星河科技法务部';
@@ -129,7 +122,6 @@ async function sampleFile(name: string): Promise<FileInfo> {
   const now = Date.now();
   return { path: '', name, ext: 'docx', size: data.length, mtime: now, birthtime: now, data };
 }
-const docStat = (d: DocModel) => `${d.type.toUpperCase()} · ${fmtBytes(d.file.size)}${d.pageCount ? ` · ${t('{n} 页', { n: d.pageCount })}` : ''}`;
 
 /** 长文件名从中间省略，保留扩展名（法务文件名的版本信息常在尾部） */
 
@@ -141,83 +133,6 @@ function timeAgo(ts: number) {
   if (s < 86400) return t('{n} 小时前', { n: Math.floor(s / 3600) });
   if (s < 86400 * 7) return t('{n} 天前', { n: Math.floor(s / 86400) });
   return new Date(ts).toLocaleDateString();
-}
-
-// ---------- 首页组件 ----------
-function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, onPaste, compact }: {
-  side: Side; doc: DocModel | null; loading: boolean; error: string | null;
-  onOpen: () => void; onFiles: (f: FileInfo[]) => void; onClear: () => void; onPaste: () => void;
-  /** 老用户首页（beta.7 · H）：一行写清是哪一边 + 两个按钮，约 88 高；整块照旧能拖放 */
-  compact?: boolean;
-}) {
-  const d = useDrop(onFiles);
-  if (compact) return (
-    <div className={`drop compact ${d.over ? 'over' : ''} ${doc ? 'filled' : ''}`} {...d.props}>
-      <div className="dz-txt">
-        <div className="label">{sideLabel(side)}</div>
-        {loading ? <div className="title muted">{t('正在读取…')}</div>
-          : doc ? <div className="title file"><TypeTag type={doc.type} /><MidName name={doc.file.name} /></div>
-          : <div className="title">{side ? t('拖入对方发来的文件') : t('拖入 Word、PDF 或 TXT')}</div>}
-        {doc && !loading && <div className="sub">{docStat(doc)} · {t('{n} 段', { n: doc.blocks.filter((b) => b.kind === 'tr' || b.runs.length).length })}</div>}
-      </div>
-      {loading ? <div className="spinner sm" /> : doc ? (
-        <div className="acts"><button className="btn sm" onClick={onOpen}><I.IconUpload />{t('更换')}</button><button className="btn sm" onClick={onClear}>{t('移除')}</button></div>
-      ) : (
-        <div className="acts"><button className="btn sm blue" onClick={onOpen} title={`${t('选择文件')} · ${kbd(side ? 'mod+shift+O' : 'mod+O')}`}><I.IconUpload />{t('选择文件')}</button><button className="btn sm" onClick={onPaste}><I.IconPaste />{t('粘贴')}</button></div>
-      )}
-      {doc?.type === 'pdf' && doc.blocks.length === 0 && <Notice tone="warn" className="stack dz-note" title={t('没读到文字，可能是扫描件。')}>{t('比较后用「OCR 文本」或「图像」模式。')}</Notice>}
-      {error && <Notice tone="err" className="stack dz-note" title={error} />}
-    </div>
-  );
-  return (
-    <div className={`drop ${d.over ? 'over' : ''} ${doc ? 'filled' : ''}`} {...d.props}>
-      <div className="label">{sideLabel(side)}</div>
-      {loading ? (<><div className="spinner" /><div className="hint">{t('正在读取…')}</div></>) : doc ? (
-        <>
-          <I.FileGlyph type={doc.type} size={64} />
-          <div className="name">{doc.file.name}</div>
-          <div className="sub">{docStat(doc)} · {t('{n} 段', { n: doc.blocks.filter((b) => b.kind === 'tr' || b.runs.length).length })}</div>
-          {doc.type === 'pdf' && doc.blocks.length === 0 && <Notice tone="warn" className="stack" title={t('没读到文字，可能是扫描件。')}>{t('比较后用「OCR 文本」或「图像」模式。')}</Notice>}
-          <div className="acts"><button className="btn sm" onClick={onOpen}><I.IconUpload />{t('更换')}</button><button className="btn sm plain" onClick={onClear}>{t('移除')}</button></div>
-        </>
-      ) : (
-        <>
-          {/* 1.9.1：不带类型的通用文档图标（以前的半透明 TXT 图标像“已经放了一个 TXT”） */}
-          <I.DocGeneric size={56} />
-          <div className="title">{t('拖入{s}', { s: sideLabel(side) })}</div>
-          <div className="hint">{t('支持 Word（.docx）、PDF、TXT')}</div>
-          <div className="acts">
-            <button className="btn blue" onClick={onOpen} title={`${t('选择文件')} · ${kbd(side ? 'mod+shift+O' : 'mod+O')}`}><I.IconUpload />{t('选择文件')}</button>
-            <button className="btn" onClick={onPaste}><I.IconPaste />{t('粘贴文字')}</button>
-          </div>
-        </>
-      )}
-      {error && <Notice tone="err" className="stack" title={error} />}
-    </div>
-  );
-}
-
-
-/** 文件片（规范 3.0）：工具栏左侧，高 36。点一下弹出小菜单（1.9.1：换一个文件… / 存为往来稿）；也可以直接把文件拖上来替换 */
-function FilePill({ side, doc, onOpen, onFiles, changed, onSave }: { side: Side; doc: DocModel; onOpen: () => void; onFiles: (f: FileInfo[]) => void; changed: boolean; onSave?: () => void }) {
-  const d = useDrop(onFiles);
-  const ref = useRef<HTMLButtonElement>(null);
-  const [menu, setMenu] = useState(false);
-  return (
-    <>
-      <button ref={ref} type="button" className={`filechip ${d.over ? 'over' : ''}${menu ? ' open' : ''}`} {...d.props} onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu}
-        title={`${doc.file.path || doc.file.name}\n${t('点一下换文件或存为往来稿，也可以直接把文件拖进来')}`} aria-label={`${sideLabel(side)}：${doc.file.name}`}>
-        <span className={`badge ${doc.type}`}>{doc.type.toUpperCase()}</span>
-        <span className="who">{t(side ? '修改后' : '原始')}</span>
-        <span className="name">{(() => { const [h, tl] = splitName(doc.file.name); return <><span className="fn-h">{h}</span><span className="fn-t">{tl}</span></>; })()}</span>
-        {changed && <span className="chg-dot" title={t('已更新')} />}
-      </button>
-      <Popover anchor={ref} open={menu} onClose={() => setMenu(false)} width={260} align="start" className="pop-menu filechip-menu" label={doc.file.name}>
-        <MenuItem icon={<I.IconUpload />} onClick={() => { setMenu(false); onOpen(); }}>{t('换一个文件…')}</MenuItem>
-        {onSave && <MenuItem icon={<I.IconPlusDoc />} onClick={() => { setMenu(false); onSave(); }}>{t('存为往来稿')}</MenuItem>}
-      </Popover>
-    </>
-  );
 }
 
 function PasswordModal({ name, wrong, onOk, onCancel }: { name: string; wrong: boolean; onOk: (p: string) => void; onCancel: () => void }) {
@@ -268,8 +183,6 @@ function lowPositions(text: string, words: [string, number][], threshold = 70): 
   return out;
 }
 
-const VERDICT_FB: Record<Verdict, string> = { a: '已接受，保留新版本', r: '已拒绝，恢复原文', h: '已标为待议，留给律师或领导判断' };
-const VERDICT_SHORT: Record<Verdict, string> = { a: '已接受', r: '已拒绝', h: '待议' };
 
 // =========================================================
 
@@ -317,7 +230,10 @@ export default function App() {
   const [changedSides, setChangedSides] = useState<Side[]>([]);
   const [selCid, setSelCid] = useState<number | null>(null);
   const [decisions, setDecisions] = useState<DecMap>({});
-  const [feedback, setFeedback] = useState<Verdict | null>(null);
+  // 2.0.3 R5：反馈记着属于哪一处；跳到下一处后审阅栏立刻显示新的一处，不再顶着上一处的颜色和文字
+  const [fbState, setFeedback] = useState<{ cid: number; v: Verdict } | null>(null);
+  const [justCid, setJustCid] = useState<number | null>(null);
+  const justT = useRef<any>(null);
   const [doneOpen, setDoneOpen] = useState(false);
   // 1.9 · M5：每次打开完成页随机一种欢呼
   const doneFlavor = useMemo(() => Math.random() < 0.5, [doneOpen]);
@@ -530,6 +446,11 @@ export default function App() {
   // 1.9.1 F7：首页左卡片的页签。第一次默认“最近比较”，之后记住上次选的
   // 1.9.3（F14）：模板 / 往来稿演示弹窗
   const [demo, setDemo] = useState<DemoKind | null>(null);
+  // 2.0.3：新手教程；第一次打开时首页问一句（看过或点了「不用了」就不再问）
+  const [tutorial, setTutorial] = useState(false);
+  const [tutAsked, setTutAsked] = useState(() => !!getSetting('tutorialAsked'));
+  const closeTutAsk = () => { setTutAsked(true); saveSetting('tutorialAsked', 1); };
+  const openTutorial = () => { closeTutAsk(); setKeysOpen(false); setDemo(null); setTutorial(true); };
   // 1.9.3（F12）：快捷键速查
   const [keysOpen, setKeysOpen] = useState(false);
   const [homeTab, setHomeTab] = useState<'recent' | 'threads'>(() => { try { return localStorage.getItem('docdiff.homeTab') === 'threads' ? 'threads' : 'recent'; } catch { return 'recent'; } });
@@ -761,8 +682,12 @@ export default function App() {
   // 记录最近比较 + 监测文件变化
   useEffect(() => {
     if (!compared || !A || !B) return;
-    if (A.file.path && B.file.path) {
-      const f = (d: DocModel) => ({ path: d.file.path, name: d.file.name, ext: d.type, sha: d.sha256 });
+    // 2.0.3 R2：粘贴的文字也记下来（内容交给主进程存本机）；示例合同不记
+    const ok = (d: DocModel) => !!d.file.path || !!d.file.pasted;
+    if (ok(A) && ok(B)) {
+      const f = (d: DocModel) => d.file.pasted
+        ? { path: '', name: d.file.name, ext: d.type, sha: d.sha256, pasted: true, text: new TextDecoder().decode(d.file.data) }
+        : { path: d.file.path, name: d.file.name, ext: d.type, sha: d.sha256 };
       api.recentAdd?.({ a: f(A), b: f(B) });
     }
     api.watch?.([A.file.path, B.file.path].filter(Boolean));
@@ -1172,6 +1097,7 @@ export default function App() {
   }, [shown, selCid]);
 
   // ---------- 修订审阅 ----------
+  const feedback = fbState && fbState.cid === selCid ? fbState.v : null;
   const decidedCount = changes.filter((c) => decisions[c.id]?.v).length;
   const nextUndecided = (after: number | null, dec: DecMap) => {
     const idx = shown.findIndex((c) => c.id === after);
@@ -1185,7 +1111,7 @@ export default function App() {
     const pj = pendingJump.current;
     if (pj) {
       clearTimeout(pj.t); pendingJump.current = null;
-      if (v) { setSelCid(pj.to); if (cid === pj.from) cid = pj.to; }
+      if (v) { setSelCid(pj.to); flashJust(pj.from); if (cid === pj.from) cid = pj.to; }
     }
     // 撤销：当前这处还没决定时，撤销最近一次决定并跳回那一处（刚按完 A/R 会自动跳到下一处）
     if (!v) {
@@ -1204,9 +1130,9 @@ export default function App() {
     const next = { ...decisions, [cid]: mkDec(v, decisions[cid]) };
     decideOrder.current = [...decideOrder.current.filter((x) => x !== cid), cid];
     setDecisions(next);
-    setFeedback(v);
+    setFeedback({ cid, v });
     if (prefs.sound) chime(v === 'a' ? 'ok' : v === 'r' ? 'no' : 'hold');
-    setTimeout(() => setFeedback(null), 700);
+    setTimeout(() => setFeedback((f) => (f && f.cid === cid ? null : f)), 700);
     const all = changes.every((c) => next[c.id]?.v);
     // 过半时鼓励一句（1.6.2）：只在这一次决定让进度越过一半时出现
     const before = changes.filter((c) => decisions[c.id]?.v).length, after = changes.filter((c) => next[c.id]?.v).length;
@@ -1224,9 +1150,10 @@ export default function App() {
       setTimeout(() => { setDoneOpen(true); if (prefs.sound) chime('done'); }, 450);
     } else {
       const n = nextUndecided(cid, next);
-      if (n) pendingJump.current = { t: setTimeout(() => { pendingJump.current = null; setSelCid(n.id); }, 220), from: cid, to: n.id };
+      if (n) pendingJump.current = { t: setTimeout(() => { pendingJump.current = null; setSelCid(n.id); flashJust(cid); }, 220), from: cid, to: n.id };
     }
   };
+  const flashJust = (id: number) => { clearTimeout(justT.current); setJustCid(id); justT.current = setTimeout(() => setJustCid(null), 900); };
   const pendingJump = useRef<{ t: any; from: number; to: number } | null>(null);
   const rpeek = useReviewPeek();
   const careCard = useCare(!compared || doneOpen, prefs.mascotWalk);
@@ -1437,8 +1364,8 @@ export default function App() {
   const findable = compared && (tab === 0 || tab === 1 || tab === 2 || (tab === 4 && !!ocrRes));
   const openFind = () => { setFindOpen(true); setFindKey((k) => k + 1); };
   useEffect(() => { if (!findable) setFindOpen(false); }, [findable]);
-  actions.current = { open, swap, clearAll, go, decide, setTab, setRb: (v: boolean) => set('rbCollapsed')(v), startCompare, toggleNav, toggleAside, compared, tab, selCid, findable, openFind, openKeys: () => setKeysOpen(true), // 首页的撤销只在首页按 U 生效；审阅类的只对同一对文件生效（1.9 · QA P1）
-    undoBulk: !undoToast ? undefined : undoToast.scope === 'lib' ? undoToast.undo : undoToast.scope === 'home' ? (!compared ? undoToast.undo : undefined) : undoToast.scope === pk ? undoToast.undo : undefined, modal: !!(pwd || pasteSide !== null || showSettings || exportOpen || pop || bulkAsk) };
+  actions.current = { open, swap, clearAll, go, decide, setTab, setRb: (v: boolean) => set('rbCollapsed')(v), startCompare, toggleNav, toggleAside, compared, tab, selCid, findable, openFind, openKeys: () => setKeysOpen(true), openTutorial, setDemo, // 首页的撤销只在首页按 U 生效；审阅类的只对同一对文件生效（1.9 · QA P1）
+    undoBulk: !undoToast ? undefined : undoToast.scope === 'lib' ? undoToast.undo : undoToast.scope === 'home' ? (!compared ? undoToast.undo : undefined) : undoToast.scope === pk ? undoToast.undo : undefined, modal: !!(pwd || pasteSide !== null || showSettings || exportOpen || pop || bulkAsk || tutorial || demo) };
   useEffect(() => api.onMenu((cmd: string, arg?: any) => {
     const a = actions.current;
     // 弹窗、弹出层开着时，菜单栏和它的快捷键（⌘1 / ⌘3 / ⌘N 等）同样不作用到后台（beta.7 · P1-2，和键盘处理一致）
@@ -1449,6 +1376,9 @@ export default function App() {
     else if (cmd === 'clear') a.clearAll();
     else if (cmd === 'tab' && a.compared) a.setTab(arg);
     else if (cmd === 'next') a.go(1);
+    else if (cmd === 'tutorial') a.openTutorial();
+    else if (cmd === 'demo') a.setDemo(arg);
+    else if (cmd === 'keys') a.openKeys();
     else if (cmd === 'prev') a.go(-1);
     else if (cmd === 'fullscreen') document.documentElement.dataset.fullscreen = arg ? '1' : '';
     else if (cmd === 'toggle-nav' && a.compared) a.toggleNav();
@@ -1512,7 +1442,8 @@ export default function App() {
   const modals = (
     <>
       {demo && <DemoDialog kind={demo} onClose={() => setDemo(null)} />}
-      {keysOpen && <KeysModal onClose={() => setKeysOpen(false)} />}
+      {tutorial && <TutorialDialog onClose={() => setTutorial(false)} onDemo={(k) => { setTutorial(false); setDemo(k); }} />}
+      {keysOpen && <KeysModal onClose={() => setKeysOpen(false)} onTutorial={openTutorial} />}
       {pwd && <PasswordModal name={pwd.file.name} wrong={pwd.wrong} onCancel={() => setPwd(null)} onOk={(p) => { const x = pwd; setPwd(null); loadFile(x.side, x.file, p); }} />}
       {pasteSide !== null && <PasteModal side={pasteSide} onCancel={() => setPasteSide(null)} onOk={(t) => { const s = pasteSide; setPasteSide(null); loadFile(s, textFile(t, s)); }} />}
       {showSettings && <SettingsModal v={settingsValues} set={setSetting} onClose={() => setShowSettings(false)} initialTab={showSettings} sample={B?.type === 'docx' ? B.file.name : undefined} authors={authorsOf(A, B)}
@@ -1547,17 +1478,12 @@ export default function App() {
       {moment && !toast && <div className="moment solo" key={moment.n} aria-hidden><Mascot size={44} act={moment.act} /></div>}
       {toast && <div className={`toast${undoToast ? ' above' : ''}`} role="status" aria-live="polite" onMouseEnter={() => toastTimer.current.pause()} onMouseLeave={() => toastTimer.current.resume(1200)}>{moment && <span className="moment" key={moment.n} aria-hidden><Mascot size={44} act={moment.act} /></span>}{toast}</div>}
       {undoToast && (
-        <div className="toast undo" role="status" aria-live="polite"
+        <UndoToastView msg={undoToast.msg} obj={undoToast.obj} onUndo={undoToast.undo} onClose={() => { undoTimer.current.clear(); setUndoToast(null); }}
           // 悬停或焦点在里面时暂停倒计时；首页删除的真正清除也一起暂停，否则停太久会撤销失败（1.9）
           onMouseEnter={() => { undoTimer.current.pause(); purgeTimer.current.pause(); }}
           onMouseLeave={(e) => { if (!e.currentTarget.contains(document.activeElement)) { undoTimer.current.resume(1500); purgeTimer.current.resume(1500); } }}
           onFocus={() => { undoTimer.current.pause(); purgeTimer.current.pause(); }}
-          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node) && !e.currentTarget.matches(':hover')) { undoTimer.current.resume(1500); purgeTimer.current.resume(1500); } }}>
-          <span className="tm">{undoToast.msg}</span>
-          {undoToast.obj && <span className="to" title={undoToast.obj}>「<MidName name={undoToast.obj} title={false} />」</span>}
-          <button type="button" className="toast-btn" onClick={undoToast.undo}>{t('撤销')} <Kbd>U</Kbd></button>
-          <button type="button" className="toast-x" aria-label={t('关闭')} onClick={() => { undoTimer.current.clear(); setUndoToast(null); }}><I.IconX /></button>
-        </div>
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node) && !e.currentTarget.matches(':hover')) { undoTimer.current.resume(1500); purgeTimer.current.resume(1500); } }} />
       )}
       {bulkAsk && (() => {
         const imp = bulkImpact(bulkAsk);
@@ -1698,9 +1624,18 @@ export default function App() {
           if (i > 0) { await openThread(th, th.versions[i - 1], th.versions[i]); return; }
         }
       }
-      const ok = await Promise.all([api.exists(r.a.path), api.exists(r.b.path)]);
-      if (!ok[0] || !ok[1]) { flash(t('找不到「{f}」，它可能被移动或删除了', { f: !ok[0] ? r.a.name : r.b.name })); return; }
-      await Promise.all([loadFile(0, await api.readPath(r.a.path)), loadFile(1, await api.readPath(r.b.path))]);
+      // 2.0.3 R2：粘贴的一边从本机存的内容恢复
+      const sides = [r.a, r.b];
+      const got: (FileInfo | null)[] = await Promise.all(sides.map(async (f: any, i: number) => {
+        if (f.pasted) { const tx = f.stored ? await api.recentPasted?.(f.sha) : null; return typeof tx === 'string' ? textFile(tx, i as Side) : null; }
+        return null;
+      }));
+      for (let i = 0; i < 2; i++) {
+        const f: any = sides[i];
+        if (f.pasted && !got[i]) { flash(t('粘贴的内容太大，当时没有保存，请重新粘贴')); return; }
+        if (!f.pasted && !(await api.exists(f.path))) { flash(t('找不到「{f}」，它可能被移动或删除了', { f: f.name })); return; }
+      }
+      await Promise.all(sides.map(async (f: any, i: number) => loadFile(i as Side, got[i] ?? await api.readPath(f.path))));
       setCompared(true); setTab(0);
     };
     const missing = 2 - (A ? 1 : 0) - (B ? 1 : 0);
@@ -1763,6 +1698,13 @@ export default function App() {
                   <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1 id="mod-new-h">{t('新比较')}</h1>{!veteran && <span className="mod-sub">{t('全部在这台电脑上完成，不会上传')}</span>}<span className="grow" />{!A && !B && <button className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>}</div>
                   <div className="mod-b">{dropsEl}{matchNotices}</div>
                 </section>
+                {!veteran && !tutAsked && !A && !B && (
+                  <div className="tut-invite" role="note">
+                    <Mascot size={52} />
+                    <div className="tx"><b>{t('第一次用 DocDiff？')}</b><span>{t('花 1 分钟看看怎么比较、审阅和交付。')}</span></div>
+                    <div className="acts"><button type="button" className="btn sm primary" onClick={openTutorial}>{t('看新手教程')}</button><button type="button" className="btn sm plain" onClick={closeTutAsk}>{t('不用了')}</button></div>
+                  </div>
+                )}
                 <div className="lib-cols">
                   <section className="mod-card mod-lib" aria-label={t('最近比较和往来稿')}>
                     <div className="mod-h">
@@ -1787,7 +1729,7 @@ export default function App() {
                               {recent.map((r, i) => (
                                 <RecentRow key={i} a={r.a} b={r.b} time={timeAgo(r.time)} prog={r.a.sha && r.b.sha ? reviewProgress(pairKey(r.a.sha, r.b.sha)) : null} thread={recentThread(r)}
                                   saving={savingRecent === r.a.path + '\n' + r.b.path}
-                                  onOpen={() => openRecent(r)} onSave={() => saveRecentAsThread(r)} onRemove={() => api.recentRemove(i).then(setRecent)} />
+                                  pasted={r.a.pasted && r.b.pasted ? 2 : r.a.pasted || r.b.pasted ? 1 : 0} onOpen={() => openRecent(r)} onSave={r.a.pasted || r.b.pasted ? undefined : () => saveRecentAsThread(r)} onRemove={() => api.recentRemove(i).then(setRecent)} />
                               ))}
                             </div>
                       ) : (
@@ -2005,7 +1947,7 @@ export default function App() {
         {isRichTab && filter === 'cm' ? (
           <CommentList key={lang} threads={threads} sel={cmOpen?.keys[0] ?? null} onSel={pickCm} acts={cmActs} />
         ) : changes.length > 0 ? (
-          <ChangeList key={lang} changes={shown} all={changes} sel={selCid} onSel={(id: number) => { setSelCid(id); if (tab === 2) set('rbCollapsed')(false); }} onHover={hoverCid} decisions={tab === 2 ? decisions : undefined}
+          <ChangeList key={lang} changes={shown} all={changes} sel={selCid} onSel={(id: number) => { setSelCid(id); if (tab === 2) set('rbCollapsed')(false); }} onHover={hoverCid} decisions={tab === 2 ? decisions : undefined} just={tab === 2 ? justCid : null}
             clauses={isRichTab ? clauses : noClauses} risks={isRichTab ? riskById : new Map()} grouped={isRichTab} cmBy={isRichTab ? cmBy : undefined} />
         ) : (
           <div className="insp-empty">
@@ -2073,9 +2015,7 @@ export default function App() {
           {MODES.map((m, i) => {
             const n = navCount(i);
             return (
-              <button key={i} type="button" className={`nav-item ${tab === i ? 'on' : ''}`} onClick={() => setTab(i)} title={`${t(m.label)} · ${kbd(`mod+${i + 1}`)}${n ? '\n' + n[1] : ''}`} aria-current={tab === i ? 'page' : undefined}>
-                <span className={`mi mc-${m.c}`} aria-hidden="true">{m.g}</span><span className="lbl">{t(m.label)}</span>{n !== undefined && <span className="count" title={n[1]}>{n[0]}</span>}
-              </button>
+              <ModeItem key={i} i={i} on={tab === i} count={n} onClick={() => setTab(i)} title={`${t(m.label)} · ${kbd(`mod+${i + 1}`)}${n ? '\n' + n[1] : ''}`} />
             );
           })}
         </div>
@@ -2215,61 +2155,31 @@ export default function App() {
           {findOpen && findable && <FindBar rootRef={mainRef} focusKey={findKey} onClose={() => setFindOpen(false)} dep={[tab, curRes, prefs.hideRich, prefs.hidePlain, prefs.layout, decisions]} />}
           {showMap && <ChangeMap changes={changes} filter={filter === 'all' || filter === 'risk' || filter === 'cm' ? [] : [filter]} selCid={selCid} onSel={setSelCid} dep={[curRes, tab, prefs.hideRich, prefs.hidePlain, prefs.layout, prefs.wrap, decisions, inspOpen, navOpen, askReviewer]} />}
         </div>
-        {tab === 2 && changes.length > 0 && prefs.rbCollapsed && (
-          <div className={`review-bar collapsed ${feedback ? 'fb-' + feedback : curDec?.v ? 'is-' + curDec.v : ''}`} role="button" tabIndex={0} aria-label={t('展开审阅栏')}
-            onClick={() => set('rbCollapsed')(false)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set('rbCollapsed')(false); } }}>
-            <span className={`nb k-${cur?.kind || 'mod'} ${curDec?.v ? 'v-' + curDec.v : ''}`} aria-hidden="true">{curDec?.v === 'a' ? '✓' : curDec?.v === 'r' ? '✕' : curDec?.v === 'h' ? '?' : curIdx + 1 || '·'}</span>
-            <span className="rb-where">{feedback ? t(VERDICT_FB[feedback]) : cur ? <>{cur.sec && cur.sec !== 'body' ? t(cur.sec === 'header' ? '页眉' : cur.sec === 'footer' ? '页脚' : '脚注') : clauses.get(cur.id) ?? t('开头部分')}{' · '}{t('第 {i} / {n} 处', { i: curIdx + 1, n: changes.length })}</> : t('点文中任意一处修订开始审阅')}</span>
-            <span className="rb-quote">{cur ? (cur.kind === 'ins' ? `${t('新增')} ${short(cur.after, 80)}` : cur.kind === 'del' ? `${t('删除')} ${short(cur.before, 80)}` : cur.kind === 'mod' ? `${short(cur.before, 40)} → ${short(cur.after, 40)}` : short(cur.before, 80)) : ''}</span>
-            <button type="button" className="icon-btn sm rb-toggle" title={`${t('展开')} · ↑ ↓`} aria-label={t('展开审阅栏')} onClick={(e) => { e.stopPropagation(); set('rbCollapsed')(false); }}><I.IconExpand /></button>
-          </div>
-        )}
-        {tab === 2 && changes.length > 0 && !prefs.rbCollapsed && (
-          <div className={`review-bar ${feedback ? 'fb-' + feedback : curDec?.v ? 'is-' + curDec.v : ''}`}>
-            <span className={`nb k-${cur?.kind || 'mod'} ${curDec?.v ? 'v-' + curDec.v : ''}`} aria-hidden="true">{curDec?.v === 'a' ? '✓' : curDec?.v === 'r' ? '✕' : curDec?.v === 'h' ? '?' : curIdx + 1 || '·'}</span>
-            <div className="rb-info">
-              {feedback ? (
-                <span className="fb" role="status">{t(VERDICT_FB[feedback])}</span>
-              ) : cur ? (
-                <span className="rb-where">
-                  {cur.sec && cur.sec !== 'body' ? t(cur.sec === 'header' ? '页眉' : cur.sec === 'footer' ? '页脚' : '脚注') : clauses.get(cur.id) ?? t('开头部分')}
-                  {' · '}{KIND_LABEL[cur.kind]}{' · '}{t('第 {i} / {n} 处', { i: curIdx + 1, n: changes.length })}
-                  {riskById.get(cur.id) && <span className="rk">⚠<span>{riskTag(riskById.get(cur.id)!)}</span></span>}
-                  {curDec?.v && <span className="rb-dec">{t(VERDICT_SHORT[curDec.v])}{curDec.by ? ` · ${curDec.by}` : ''}</span>}
-                  {persist.review && <span className="rb-unsaved" title={persist.review}>{t('未保存')}</span>}
-                  {askReviewer && (editName === null ? (
-                    <span className="rb-who">{t('以 {n} 的身份', { n: reviewer })}{' · '}<button type="button" className="link-btn" onClick={() => setEditName(prefs.reviewerName)}>{t('改名字')}</button></span>
-                  ) : (
-                    <span className="rb-who editing">
-                      <TextInput size="s" autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} aria-label={t('审阅人姓名')}
-                        onBlur={() => { if (editName.trim()) setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()) })); setEditName(null); }}
-                        onKeyDown={(e) => { if (e.key === 'Enter' && editName.trim()) { setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()) })); setEditName(null); } if (e.key === 'Escape') setEditName(null); }} />
-                    </span>
-                  ))}
+        {tab === 2 && changes.length > 0 && (
+          <ReviewBar collapsed={!!prefs.rbCollapsed} cur={cur} idx={curIdx} total={changes.length} dec={curDec} feedback={feedback}
+            where={cur ? (cur.sec && cur.sec !== 'body' ? t(cur.sec === 'header' ? '页眉' : cur.sec === 'footer' ? '页脚' : '脚注') : clauses.get(cur.id) ?? t('开头部分')) : null}
+            risk={cur && riskById.get(cur.id) ? <span className="rk">⚠<span>{riskTag(riskById.get(cur.id)!)}</span></span> : null}
+            whereExtra={<>
+              {persist.review && <span className="rb-unsaved" title={persist.review}>{t('未保存')}</span>}
+              {askReviewer && (editName === null ? (
+                <span className="rb-who">{t('以 {n} 的身份', { n: reviewer })}{' · '}<button type="button" className="link-btn" onClick={() => setEditName(prefs.reviewerName)}>{t('改名字')}</button></span>
+              ) : (
+                <span className="rb-who editing">
+                  <TextInput size="s" autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} aria-label={t('审阅人姓名')}
+                    onBlur={() => { if (editName.trim()) setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()) })); setEditName(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && editName.trim()) { setPrefs((p) => ({ ...p, reviewerName: editName.trim(), reviewerInitials: initialsOf(editName.trim()) })); setEditName(null); } if (e.key === 'Escape') setEditName(null); }} />
                 </span>
-              ) : <span className="rb-where">{t('点文中任意一处修订开始审阅')}</span>}
-              {cur && <div className="rb-diff">{cur.desc?.k === 'rewrite' ? <><em>{noteText(cur)}</em> <del>{short(cur.before, 50)}</del><span className="arrow">→</span><ins>{short(cur.after, 50)}</ins></> : cur.kind === 'mod' ? <><del>{short(cur.before, 60)}</del><span className="arrow">→</span><ins>{short(cur.after, 60)}</ins></> : cur.kind === 'ins' ? <ins>{short(cur.after, 120)}</ins> : cur.kind === 'del' ? <del>{short(cur.before, 120)}</del> : cur.kind === 'fmt' ? <>{short(cur.before, 60)}<em>（{noteText(cur)}）</em></> : <>{short(cur.before, 100)}<em>（{t('整段移动')}）</em></>}</div>}
-              {cur && activeTh && hints.get(cur.id) && !curCm && <HintLine hint={hints.get(cur.id)!} th={activeTh} onReuse={(v) => decide(cur.id, v)} />}
-              <label className="rb-note">
-                <input id="note-input" ref={noteRef} disabled={!cur} value={cur ? decisions[cur.id]?.note || '' : ''} placeholder={t('备注（可选），会写进 Word 批注')}
-                  onChange={(e) => cur && setNote(cur.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur(); }} aria-label={t('备注')} />
-                <Kbd>N</Kbd>
-              </label>
-            </div>
-            <div className="rb-acts">
-              <button className="chip as-btn" onClick={() => setShowSettings('review')} title={t('审阅人：{n}（点击修改）', { n: reviewer })}><span className="av">{(prefs.reviewerInitials || initialsOf(reviewer)).slice(0, 2)}</span>{reviewer}</button>
-              <button className="btn red" disabled={!cur} onClick={() => decide(selCid, 'r')} title={`${t('拒绝')} · R`}>{t('拒绝')}<Kbd>R</Kbd></button>
-              <button className="btn hold" disabled={!cur} onClick={() => decide(selCid, 'h')} title={`${isEn() ? 'Keep open' : t('待议')} · H`}>{isEn() ? 'Keep open' : t('待议')}<Kbd>H</Kbd></button>
-              <button className="btn primary" disabled={!cur} onClick={() => decide(selCid, 'a')} title={`${t('接受')} · A`}>{t('接受')}<Kbd>A</Kbd></button>
-              {/* 2.0 B5：收起按钮在按钮组最右，同一行（和组件库 ReviewBar 一致） */}
-              <button type="button" className="icon-btn rb-toggle" title={`${t('收起')} · Esc`} aria-label={t('收起审阅栏')} onClick={() => set('rbCollapsed')(true)}><I.IconCollapse /></button>
-            </div>
-            {(curCm || restCm > 0) && (
+              ))}
+            </>}
+            hint={cur && activeTh && hints.get(cur.id) && !curCm ? <HintLine hint={hints.get(cur.id)!} th={activeTh} onReuse={(v) => decide(cur.id, v)} /> : null}
+            note={cur ? decisions[cur.id]?.note || '' : ''} onNote={(v) => cur && setNote(cur.id, v)} noteRef={noteRef}
+            reviewer={reviewer} initials={prefs.reviewerInitials || initialsOf(reviewer)} onReviewer={() => setShowSettings('review')}
+            onDecide={(v) => decide(selCid, v)} onToggle={(c) => set('rbCollapsed')(c)}
+            tail={(curCm || restCm > 0) ? (
               <CommentHint th={curCm} more={(cur ? cmBy.get(cur.id)?.length || 1 : 1) - 1} rest={curCm ? 0 : restCm}
                 onOpen={(el) => curCm && openCm((cmBy.get(cur!.id) || [curCm]).map((x) => x.key), el)} onReply={(el) => curCm && openCm([curCm.key], el, true)}
                 onRest={() => { setFilter('cm'); if (!inspOpen) toggleAside(); }} />
-            )}
-          </div>
+            ) : null} />
         )}
         {tab === 2 && doneOpen && (
           <div className="overlay-bg">
@@ -2281,9 +2191,7 @@ export default function App() {
               <h2>{t('全部看完了！')}</h2>
               {/* 待议算看完，但不等于谈定（beta.7） */}
               <div className="muted">{heldN > 0 ? t('已看完 {n} 处修订，{h} 处待议', { n: changes.length, h: heldN }) : t('{n} 处修订全部处理完毕', { n: changes.length })}</div>
-              <div className="done-stats">
-                {(['a', 'r', 'h'] as Verdict[]).map((v) => <div key={v} className={`done-stat ${v}`}><div className="h">{t(v === 'a' ? '接受' : v === 'r' ? '拒绝' : '待议')}</div><div className="v">{changes.filter((c) => decisions[c.id]?.v === v).length}</div></div>)}
-              </div>
+              <DoneStats n={{ a: changes.filter((c) => decisions[c.id]?.v === 'a').length, r: changes.filter((c) => decisions[c.id]?.v === 'r').length, h: changes.filter((c) => decisions[c.id]?.v === 'h').length }} />
               {(unreplied > 0 || (draftSync && internalLeft.length > 0 && !cmSt.keep)) && (
                 <div className="done-cm">
                   {unreplied > 0 && (

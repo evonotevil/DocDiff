@@ -635,6 +635,10 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 .drow { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: var(--row-h); padding: 0 var(--space-2) 0 calc(var(--space-3) - 2px); border: 2px solid transparent; /* 左 10 + 2px 边 = 编号圆在 12，和分组标题对齐 */ border-radius: var(--radius-m); background: transparent; cursor: pointer; text-align: left; color: var(--eel); font-size: var(--fs-15); font-weight: 700; transition: background var(--dur-hover); }
 .drow:hover { background: var(--hover); }
 .drow.sel { background: var(--surface); border-color: var(--swan); border-bottom-width: 4px; }
+/* 2.0.3 R5：刚决定、自动跳走的那一处闪一下（已记下） */
+.drow.just { animation: drow-just var(--dur-flash) var(--ease) 1 both; }
+@keyframes drow-just { 0%, 40% { background: var(--feather-tint); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .drow.just { animation: none; background: var(--feather-tint); } }
 .drow .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drow .tx em { font-style: normal; font-size: var(--fs-13); font-weight: 800; color: var(--text-2); margin-right: var(--space-1-5); }
 .drow .meta { flex: none; font-size: var(--fs-13); font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -1851,10 +1855,9 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 .seg button.on { background: var(--macaw-tint); border-color: var(--macaw-lip); color: var(--macaw-ink); box-shadow: none; }
 /* C15 复选框未选中带 4px 底边 */
 .cbx-box { border-bottom-width: 4px; height: 22px; }
-/* C16 单选卡片：选择钮和复选框同一写法，选中带 ✓ */
-.oc-r { border-radius: var(--radius-xs); border: 2px solid var(--swan); border-bottom-width: 4px; height: 22px; display: grid; place-items: center; color: var(--on-solid); box-sizing: border-box; }
-.opt-card.on .oc-r { background: var(--macaw); border: 2px solid var(--macaw-lip); border-bottom-width: 4px; }
-.oc-r svg { width: 14px; height: 14px; stroke-width: 2.4; }
+/* C16 单选卡片：圆形单选钮 + 立体底边（2.0.3 R4：和复选框区分，对勾只给复选框） */
+.oc-r { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--swan); box-shadow: 0 2px 0 var(--swan); background: var(--surface); box-sizing: border-box; margin-top: 1px; }
+.opt-card.on .oc-r { border: 7px solid var(--macaw); background: var(--on-solid); box-shadow: 0 2px 0 var(--macaw-lip); }
 /* C17 悬停提示 Tooltip（替代系统提示框） */
 .tip { position: fixed; z-index: 9999; pointer-events: none; max-width: 280px; padding: var(--space-1-5) var(--space-2); background: var(--title); color: var(--bg); border-radius: var(--radius-s); font: 700 var(--fs-12) var(--round); line-height: 1.45; box-shadow: var(--shadow-float); white-space: pre-line; animation: tip-in var(--dur-hover) ease-out both; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
@@ -2011,3 +2014,67 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 .ver-item:has(> .ver-row.edit) { flex-direction: column; align-items: stretch; }
 .ver-item .ver-row.edit { padding-right: var(--space-3); }
 .ver-row.edit .ver-label { width: 100%; }
+
+/* =========================================================
+   2.0.3 新手教程：左边章节目录，右边舞台（舞台同说明动画）
+   ========================================================= */
+.modal.tut-dlg { width: min(1080px, calc(100vw - 48px)); }
+.tut-body { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--space-4); }
+.tut-toc { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--side); border-radius: var(--radius-l); }
+.tut-toc .grow { flex: 1; }
+.tut-ch { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 2px solid transparent; border-radius: var(--radius-m); background: transparent; text-align: left; cursor: pointer; color: var(--eel); }
+.tut-ch:hover { background: var(--hover); }
+.tut-ch.on { background: var(--macaw-tint); border-color: var(--macaw); }
+.tut-ch .nb { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--swan); color: var(--wolf); font-size: var(--fs-13); font-weight: 900; }
+.tut-ch.on .nb { background: var(--macaw); color: var(--on-solid); }
+.tut-ch.done .nb { background: var(--feather); color: var(--on-solid); }
+.tut-ch .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tut-ch .tx b { font-size: var(--fs-15); font-weight: 900; }
+.tut-ch.on .tx b { color: var(--macaw-ink); }
+.tut-ch .tx small { font-size: var(--fs-12); font-weight: 700; color: var(--wolf); }
+.tut-toc-hint { margin: 0; padding: var(--space-2); font-size: var(--fs-12); font-weight: 700; color: var(--wolf); }
+.tut-main { min-width: 0; }
+.tut-ctl .btn.blue { white-space: nowrap; }
+.tut-loading { display: grid; place-items: center; color: var(--text-2); font-weight: 800; }
+/* 窄窗口：目录收成顶部的一排章节标签 */
+@media (max-width: 860px) {
+  .tut-body { grid-template-columns: minmax(0, 1fr); }
+  .tut-toc { flex-direction: row; flex-wrap: wrap; }
+  .tut-toc .grow, .tut-toc-hint, .tut-ch .tx small { display: none; }
+  .tut-ch { padding: var(--space-1) var(--space-2); }
+}
+/* 场景：真界面缩小放进舞台（1200 × 675） */
+.demo-scene .tut-shell, .demo-scene .tut-home { position: absolute; inset: 0; height: 100%; width: 100%; background: var(--bg); }
+.demo-scene .tut-home { display: flex; flex-direction: column; padding: var(--space-6) var(--space-8) 0; gap: var(--space-4); }
+.demo-scene .tut-home .home-main { flex: 1; }
+.demo-scene .tut-home .drops { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--space-4); align-items: stretch; }
+.demo-scene .tut-home .home-cta { position: static; }
+.tut-anchor { position: absolute; width: 1px; height: 1px; }
+.demo-scene .modal.tut-paste, .demo-scene .modal.tut-export { position: absolute; left: 340px; top: 120px; width: 520px; max-height: none; z-index: 5; }
+.demo-scene .modal.tut-export { left: 330px; top: 70px; width: 540px; }
+.demo-scene .pop.tut-scope { position: absolute; left: 640px; top: 64px; width: 300px; padding-bottom: var(--space-3); }
+.demo-scene .pop.tut-scope .scope { padding: 0 var(--space-4); }
+.demo-scene .toast.tut-toast { position: absolute; bottom: 140px; left: 50%; }
+.demo-scene .tut-cm { position: absolute; right: 340px; top: 72px; width: 340px; z-index: 5; }
+.demo-scene .tut-done { position: absolute; left: 330px; top: 120px; width: 420px; padding: var(--space-6); display: flex; flex-direction: column; align-items: center; gap: var(--space-4); z-index: 5; box-shadow: var(--shadow-float); }
+.demo-scene .tut-done h2 { margin: 0; font-size: var(--fs-22); font-weight: 900; color: var(--title); }
+.demo-scene .tut-tip { position: absolute; left: 360px; top: 72px; width: 460px; z-index: 5; box-shadow: var(--shadow-float); border-radius: var(--radius-l); }
+.demo-scene .tut-next { position: absolute; left: 240px; top: 150px; width: 640px; display: flex; gap: var(--space-6); z-index: 5; }
+.demo-scene .tut-next .mod-card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-6); text-align: center; box-shadow: var(--shadow-float); }
+.demo-scene .tut-next b { font-size: var(--fs-18); font-weight: 900; color: var(--title); }
+.demo-scene .tut-next span { font-size: var(--fs-13); font-weight: 700; color: var(--text-2); }
+.demo-scene .findbar.tut-find { right: 344px; top: 68px; padding: var(--space-1-5) var(--space-3); font-weight: 800; color: var(--eel); }
+.demo-scene .findbar.tut-find .n { color: var(--wolf); margin-left: var(--space-3); }
+.tut-keys { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); font-size: var(--fs-13); font-weight: 800; color: var(--eel); }
+.tut-keys { color: var(--text-2); }
+/* 首页：第一次打开时问一句 */
+.tut-invite { flex: none; display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--macaw-tint); border: 2px solid var(--macaw); border-radius: var(--radius-l); }
+.tut-invite .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tut-invite .tx b { font-size: var(--fs-15); font-weight: 900; color: var(--title); }
+.tut-invite .tx span { font-size: var(--fs-13); font-weight: 700; color: var(--text-2); }
+.tut-invite .acts { display: flex; gap: var(--space-2); }
+.keys-dlg .acts .grow { flex: 1; }
+/* 2.0.3：往来稿说明动画第 4 步换成真审阅栏，纸面窄：按钮排到第二行 */
+.demo-paper .review-bar { grid-template-columns: auto minmax(0, 1fr); margin: 0; box-shadow: none; }
+.demo-paper .review-bar .rb-acts { grid-column: 2; justify-content: flex-start; }
+.demo-paper .review-bar .rb-acts .chip { display: none; }

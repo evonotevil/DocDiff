@@ -7,6 +7,7 @@ import { isPageNumberText } from './model';
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 import { gapBreaks, fullLines, type PLine } from './pdfPara';
+import { extractRules, findGrids, cellAt, type Grid } from './pdfTable';
 export class NeedPassword extends Error { constructor(public wrong: boolean) { super(wrong ? '密码错误' : '需要密码'); this.name = 'NeedPassword'; } }
 
 // pdf.js 的字符映射表（CMap）和标准字体数据（1.7.4）。
@@ -74,9 +75,12 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
     } catch {}
     // 读取检查（1.7.4）：页面里画了字、但字体没能解析的，记下来。
     // 这些字既提取不到文字，也画不到图上；不检查的话，两边都缺同一段时会得出“没有差异”。
+    let grids: Grid[] = [];
     try {
       const ol = await page.getOperatorList();
       const O = (pdfjs as any).OPS;
+      // 2.0.3 R3：有边框的表格按表格线找出单元格
+      try { grids = findGrids(extractRules(ol, O)); } catch { grids = []; }
       let curFont = '';
       for (let i = 0; i < ol.fnArray.length; i++) {
         const fn = ol.fnArray[i];
@@ -109,12 +113,31 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
       };
     };
     let cur: (Line & { _end?: number; cols?: boolean }) | null = null;
+    // 2.0.3 R3：落在表格格子里的字先收起来，整页读完再按格子拼成表格行，插回第一次遇到这张表的位置
+    type CellItem = { x: number; y: number; size: number; w: number; run: Run };
+    const tblItems = grids.map((G) => G.rows.map((R) => R.cols.map(() => [] as CellItem[])));
+    const tblAt: number[] = grids.map(() => -1);
     for (const it of tc.items as any[]) {
       if (!('str' in it)) continue;
       const [a, b, c, d, x, y] = it.transform;
       const size = Math.round(Math.hypot(c, d) * 10) / 10 || Math.round(Math.hypot(a, b) * 10) / 10 || 10;
       const str: string = it.str;
       if (!str) continue; // 空的换行标记不可靠（有时出现在行中间），只按坐标分行
+      if (grids.length && !it._form) {
+        const hit = cellAt(grids, x + (it.width || 0) / 2, y + size * 0.3);
+        if (hit) {
+          const [g, r, k] = hit;
+          if (tblAt[g] < 0) { if (cur) { lines.push(cur); cur = null; } tblAt[g] = lines.length; }
+          if (/^\s+$/.test(str)) continue;
+          const fi0 = fontInfo(it.fontName);
+          const run0: Run = { t: str, sz: Math.round(size * 2) / 2 };
+          if (fi0.b) run0.b = true;
+          if (fi0.i) run0.i = true;
+          if (fi0.font) run0.font = fi0.font;
+          tblItems[g][r][k].push({ x, y, size, w: it.width || 0, run: run0 });
+          continue;
+        }
+      }
       const sameLine = cur && cur.page === p && Math.abs(cur.y - y) < Math.max(2, size * 0.45) && x >= (cur._end ?? x) - size * 2;
       // 很宽的空白 = 表格列间距
       if (/^\s+$/.test(str)) {
@@ -152,6 +175,19 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
       }
     }
     if (cur) lines.push(cur);
+    // 表格行插回去（从后往前插，前面的位置不变）
+    for (const g of grids.map((_, i) => i).filter((i) => tblAt[i] >= 0).sort((i, k) => tblAt[k] - tblAt[i])) {
+      const rows: Line[] = [];
+      grids[g].rows.forEach((R, r) => {
+        const cells = tblItems[g][r].map(cellRuns);
+        if (!cells.some((cr) => cr.length)) return;
+        const its = tblItems[g][r].flat();
+        const size = its.length ? Math.max(...its.map((q) => q.size)) : 10;
+        const runs: Run[] = []; cells.forEach((cr, i) => { if (i) runs.push({ t: '\t' }); runs.push(...cr); });
+        rows.push({ y: (R.top + R.bottom) / 2, x: grids[g].x1, size, runs, page: p, text: runs.map((q) => q.t).join(''), bottom: R.bottom, cols: true, cells } as Line & { cols: boolean; cells: Run[][] });
+      });
+      lines.splice(tblAt[g], 0, ...rows);
+    }
     page.cleanup();
   }
 
@@ -173,6 +209,7 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
   const need = Math.max(2, Math.ceil(nPages * 0.5));
   // 多页：每页都出现的顶部 / 底部行；单页：没法看重复，就看位置 + 字号（比正文小的顶部 / 底部行）
   const isHF = (l: Line) => {
+    if ((l as any).cells) return false; // 表格行不当页眉页脚
     const b = band(l);
     if (!b) return false;
     if (nPages >= 2) return (hfKey.get(b + '|' + norm(l.text))?.size || 0) >= need;
@@ -246,6 +283,11 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
     const text = ls.map((l) => l.text).join(' ').trim();
     if (!text) { cur = null; return; }
     const size = Math.max(...ls.map((l) => l.size));
+    if (ls.length === 1 && (ls[0] as any).cells) {
+      blocks.push({ kind: 'tr', runs: [], cells: ((ls[0] as any).cells as Run[][]).map((c) => mergeRuns(trimRuns(c))), page: ls[0].page });
+      cur = null;
+      return;
+    }
     if (ls.length === 1 && (ls[0] as any).cols) {
       const cells: Run[][] = [[]];
       for (const r of trimRuns(ls[0].runs)) { if (r.t === '\t') cells.push([]); else cells[cells.length - 1].push(r); }
@@ -338,6 +380,34 @@ export async function parsePdf(file: FileInfo, password?: string): Promise<DocMo
       pageNumbersDropped,
     },
   };
+}
+
+/** 一个格子里的字（可能好几行）拼成一串：同一行按位置加空格，换行当空格（中文不加，连字符断词接回） */
+function cellRuns(items: { x: number; y: number; size: number; w: number; run: Run }[]): Run[] {
+  if (!items.length) return [];
+  const ls: (typeof items)[] = [];
+  for (const q of [...items].sort((p, r) => r.y - p.y || p.x - r.x)) {
+    const l = ls.find((L) => Math.abs(L[0].y - q.y) < Math.max(2, q.size * 0.45));
+    if (l) l.push(q); else ls.push([q]);
+  }
+  ls.sort((p, r) => r[0].y - p[0].y);
+  const out: Run[] = [];
+  let text = '';
+  ls.forEach((L, li) => {
+    L.sort((p, r) => p.x - r.x);
+    L.forEach((q, i) => {
+      const s = q.run.t;
+      if (i > 0) {
+        const gap = q.x - (L[i - 1].x + L[i - 1].w);
+        if (gap > q.size * 0.18 && !/\s$/.test(text) && !/^\s/.test(s) && !(CJK.test(text.slice(-1)) && CJK.test(s[0]))) { out.push({ ...q.run, t: ' ' }); text += ' '; }
+      } else if (li > 0) {
+        if (/[a-z]-$/.test(text) && /^[a-z]/.test(s)) { const lr = out[out.length - 1]; lr.t = lr.t.replace(/-$/, ''); text = text.slice(0, -1); }
+        else if (!/\s$/.test(text) && !CJK.test(text.slice(-1)) && !CJK.test(s[0] || '')) { out.push({ ...q.run, t: ' ' }); text += ' '; }
+      }
+      out.push({ ...q.run }); text += s;
+    });
+  });
+  return out;
 }
 
 function trimRuns(runs: Run[]): Run[] {

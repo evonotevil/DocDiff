@@ -137,7 +137,7 @@ export function Slider({ value, onChange, min = 0, max = 100, step = 1, label, v
 export function OptionCard({ checked, onSelect, title, children }: { checked: boolean; onSelect: () => void; title: React.ReactNode; children?: React.ReactNode }) {
   return (
     <button type="button" role="radio" aria-checked={checked} className={`opt-card ${checked ? 'on' : ''}`} onClick={onSelect}>
-      <span className="oc-r" aria-hidden="true">{checked && <I.IconCheck />}</span>
+      <span className="oc-r" aria-hidden="true" />
       <b>{title}</b>
       {children && <span className="oc-d">{children}</span>}
     </button>

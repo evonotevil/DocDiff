@@ -83,3 +83,14 @@ Figma「组件 Components」页的每个组件，对应代码里的文件和样�
 | MomentToast | MascotScenes.tsx | `.moment` | 已实现 |
 | CareCard | MascotScenes.tsx | `.care-card` | 已实现 |
 | DexCard | Dex.tsx | `.dex-card` | 已实现 |
+
+## 2.0.3 新增 / 变化
+
+| Figma | 代码 | 说明 |
+|---|---|---|
+| DropZone · FileChip · NavItem | `components/Shell.tsx`：`DropZone`、`FilePill`、`ModeItem` | 从 App.tsx 抽出，应用、新手教程、说明动画共用 |
+| ReviewBar（展开 / 收起） | `components/Shell.tsx`：`ReviewBar` | 同上；`feedback` 只在当前这处是反馈那处时显示（R5） |
+| UndoToast · DoneStat | `components/Shell.tsx`：`UndoToastView`、`DoneStats` | 外观组件，倒计时由调用方管 |
+| OptionCard（radio 层） | `components/Form.tsx` `OptionCard` + `.oc-r` | 22px 圆形单选钮（R4）；对勾只给 Checkbox |
+| 方案 · 2.0.3 · 新手教程 | `components/Tutorial.tsx` `TutorialDialog` | 舞台复用 `Demo.tsx` 的 `Stage`（场景 1200 × 675） |
+| 首页「第一次用 DocDiff？」 | `App.tsx` `.tut-invite` | 设置项 `tutorialAsked` |

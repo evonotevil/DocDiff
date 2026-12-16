@@ -22,5 +22,11 @@ for (const f of files) {
     if (/<details\b/.test(l) && rel !== 'components/ErrorBoundary.tsx') bad.push(`${rel}:${i + 1}: 原生 details（只允许在出错页）`);
   });
 }
+// 2.0.3 R4：单选（role="radio"）用圆形单选钮，不能画对勾——对勾只给复选框
+for (const f of files) {
+  const rel = relative(root, f).replace(/\\/g, '/');
+  const src = readFileSync(f, 'utf8');
+  for (const m of src.matchAll(/role="radio"[\s\S]{0,400}?<\/button>/g)) if (/IconCheck/.test(m[0])) bad.push(`${rel}: role="radio" 里出现了对勾，单选用圆形单选钮`);
+}
 if (bad.length) { console.error(`有 ${bad.length} 处原生控件：\n` + bad.join('\n')); process.exit(1); }
 console.log('native controls OK');

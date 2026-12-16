@@ -38,6 +38,9 @@ const decideOn = async (win, re, key) => { await win.evaluate((r) => [...documen
   await win.evaluate(() => document.querySelector('.insp .sh .ibtn, .sh .ibtn.act')?.click());
   await win.waitForTimeout(200);
   ok('“存为往来稿” offered for a normal compare', await clickText(win, '.pop .menu-item', '存为往来稿'));
+  // 2.0：存为往来稿先问名字和谁是我方
+  await win.waitForSelector('.save-th', { timeout: 5000 }).catch(() => {});
+  await win.evaluate(() => document.querySelector('.save-th .acts .btn.primary')?.click());
   await win.waitForSelector('.ver-chip', { timeout: 10000 }).catch(() => {});
   ok('toolbar shows merged version chip', /V1\s*→\s*V2/.test(await text(win, '.ver-chip')), { chip: await text(win, '.ver-chip') });
   await win.waitForTimeout(900); // 等这一轮的结论摘要写进往来稿

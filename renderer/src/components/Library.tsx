@@ -158,19 +158,21 @@ export function MatchNotice({ title, body, action, onUse, onDismiss }: { title: 
  * 「最近比较」的一行（1.8 · R1）：共同的名字只写一次，第二行写两边不同的那一段 · 时间；状态在右侧固定一列。
  * 属于往来稿的一对写往来稿名和“V1 → V3”；两份文件名没有共同部分时退回“A → B”。完整文件名在悬停里。
  */
-export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, saving }: {
+export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, saving, pasted = 0 }: {
   /** 1.9.1：正在后台存为往来稿 */
   saving?: boolean;
   a: { name: string; ext: string }; b: { name: string; ext: string }; time: string;
   prog: { total: number; decided: number } | null;
   thread?: { name: string; a: string; b: string } | null;
-  onOpen: () => void; onSave: () => void; onRemove: () => void;
+  onOpen: () => void; onSave?: () => void; onRemove: () => void;
+  /** 2.0.3 R2：几边是粘贴的文字（粘贴的不能存为往来稿） */
+  pasted?: 0 | 1 | 2;
 }) {
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const has = !!(prog && prog.total);
   const done = has && prog!.decided >= prog!.total;
-  const pn = thread ? { common: thread.name, a: thread.a, b: thread.b } : pairName(a.name, b.name);
+  const pn = thread ? { common: thread.name, a: thread.a, b: thread.b } : pasted === 2 ? { common: t('粘贴的文字'), a: t('原始'), b: t('修改后') } : pairName(a.name, b.name);
   return (
     <div className={`lib-row recent-row${saving ? ' saving' : ''}`} aria-busy={saving || undefined}>
       <button type="button" className="row-open" disabled={saving} title={`${a.name}\n→ ${b.name}`} aria-label={t('打开比较：{a} → {b}', { a: a.name, b: b.name })} onClick={onOpen} />
@@ -181,6 +183,7 @@ export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, 
         <div className="rr-meta">
           {pn && <><span className="rr-diff"><b>{pn.a}</b><span className="rr-arr" aria-label={t('到')}>→</span><b>{pn.b}</b></span><span className="dot" aria-hidden="true">·</span></>}
           <span className="rr-time">{time}</span>
+          {pasted === 1 && <><span className="dot" aria-hidden="true">·</span><span className="rr-paste">{t('一边是粘贴的文字')}</span></>}
         </div>
       </div>
       <span className={`rr-st${saving ? ' busy' : done ? ' done' : has ? ' part' : ''}`} role={saving ? 'status' : undefined}>
@@ -191,7 +194,7 @@ export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, 
       </span>
       <button ref={more} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} disabled={saving} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><I.IconMore /></button>
       <Popover anchor={more} open={menu} onClose={() => setMenu(false)} width={260} className="pop-menu" label={t('更多')}>
-        <MenuItem icon={<I.IconPlusDoc />} onClick={() => { setMenu(false); onSave(); }}>{t('存为往来稿')}</MenuItem>
+        {onSave && <MenuItem icon={<I.IconPlusDoc />} onClick={() => { setMenu(false); onSave(); }}>{t('存为往来稿')}</MenuItem>}
         <MenuItem icon={<I.IconX />} onClick={() => { setMenu(false); onRemove(); }}>{t('从列表移除')}</MenuItem>
       </Popover>
     </div>

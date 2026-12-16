@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   recentGet: () => ipcRenderer.invoke('recent-get'),
   recentAdd: (e) => ipcRenderer.invoke('recent-add', e),
   recentRemove: (i) => ipcRenderer.invoke('recent-remove', i),
+  recentPasted: (sha) => ipcRenderer.invoke('recent-pasted', sha),
   reviewGet: (pk) => ipcRenderer.sendSync('review-get', pk),
   reviewIndex: () => ipcRenderer.sendSync('review-index'),
   reviewSave: (pk, data) => ipcRenderer.invoke('review-save', pk, data),

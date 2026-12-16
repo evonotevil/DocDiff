@@ -24,6 +24,8 @@ const MENU_EN = {
   '下一处差异（J）': 'Next change (J)', '上一处差异（K）': 'Previous change (K)', '收起 / 展开侧栏': 'Show or hide sidebar', '收起 / 展开检查器': 'Show or hide inspector',
   重新加载: 'Reload', 开发者工具: 'Developer tools', 实际大小: 'Actual size', 放大: 'Zoom in', 缩小: 'Zoom out',
   '查找…': 'Find…', 全屏: 'Full screen', 窗口: 'Window', 文档: 'Documents', 所有文件: 'All files',
+  // 2.0.3：帮助菜单
+  帮助: 'Help', '新手教程（1 分钟）': 'Getting started (1 min)', 往来稿怎么用: 'How negotiations work', 模板怎么用: 'How templates work', 快捷键速查: 'Keyboard shortcuts',
 };
 const L = (zh) => (LANG === 'en' ? (MENU_EN[zh] || zh) : zh);
 
@@ -150,6 +152,17 @@ function buildMenu() {
       ],
     },
     { role: 'windowMenu', label: L('窗口') },
+    // 2.0.3：帮助菜单——新手教程、两段说明动画、快捷键
+    {
+      role: 'help', label: L('帮助'),
+      submenu: [
+        { label: L('新手教程（1 分钟）'), click: () => send('menu', 'tutorial') },
+        { label: L('往来稿怎么用'), click: () => send('menu', 'demo', 'lib') },
+        { label: L('模板怎么用'), click: () => send('menu', 'demo', 'tpl') },
+        { type: 'separator' },
+        { label: L('快捷键速查'), click: () => send('menu', 'keys') },
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -267,18 +280,42 @@ ipcMain.on('theme', (_e, t) => {
 });
 
 // 最近比较
-ipcMain.handle('recent-get', () => store.read('recent.json', []).filter((r) => r.a && r.b));
+// 2.0.3 R2：粘贴的文字也进最近比较。内容存在 userData/pasted/<sha>.txt（只在本机，按内容去重）；
+// 和文件记录共用 12 条上限，记录被挤出 / 移除 / 清空时，没人引用的粘贴内容一起删掉。单条超过 2 MB 只存记录不存内容。
+const PASTE_MAX = 2 * 1024 * 1024;
+const pasteDir = () => path.join(app.getPath('userData'), 'pasted');
+const pasteFile = (sha) => (/^[0-9a-f]{16,128}$/i.test(String(sha || '')) ? path.join(pasteDir(), `${sha}.txt`) : null);
+const sideKey = (f) => (f.pasted ? 'p:' + f.sha : f.path);
+const recentList = () => store.read('recent.json', []).filter((r) => r.a && r.b && (r.a.path || r.a.pasted) && (r.b.path || r.b.pasted));
+function prunePasted(list) {
+  try {
+    const keep = new Set(); for (const r of list) for (const f of [r.a, r.b]) if (f && f.pasted && f.sha) keep.add(`${f.sha}.txt`);
+    for (const n of fs.existsSync(pasteDir()) ? fs.readdirSync(pasteDir()) : []) if (!keep.has(n)) { try { fs.unlinkSync(path.join(pasteDir(), n)); } catch {} }
+  } catch {}
+}
+const withStored = (list) => list.map((r) => ({ ...r, a: stored(r.a), b: stored(r.b) }));
+const stored = (f) => (f.pasted ? { ...f, stored: !!(pasteFile(f.sha) && fs.existsSync(pasteFile(f.sha))) } : f);
+ipcMain.handle('recent-get', () => withStored(recentList()));
 ipcMain.handle('recent-add', (_e, entry) => {
-  let list = store.read('recent.json', []);
-  const key = (r) => `${r.a.path}|${r.b.path}`;
-  list = [{ ...entry, time: Date.now() }, ...list.filter((r) => key(r) !== key(entry))].slice(0, 12);
+  const clean = (f) => { const { text, ...rest } = f; return rest; };
+  for (const f of [entry.a, entry.b]) {
+    if (!f.pasted || typeof f.text !== 'string') continue;
+    const fp = pasteFile(f.sha); if (!fp) continue;
+    if (Buffer.byteLength(f.text, 'utf8') > PASTE_MAX) continue;
+    try { fs.mkdirSync(pasteDir(), { recursive: true }); if (!fs.existsSync(fp)) fs.writeFileSync(fp, f.text, 'utf8'); } catch {}
+  }
+  const e2 = { a: clean(entry.a), b: clean(entry.b), time: Date.now() };
+  const key = (r) => `${sideKey(r.a)}|${sideKey(r.b)}`;
+  const list = [e2, ...recentList().filter((r) => key(r) !== key(e2))].slice(0, 12);
   safeWrite('recent', 'recent.json', list);
+  prunePasted(list);
   for (const f of [entry.a, entry.b]) if (f.path && fs.existsSync(f.path)) app.addRecentDocument(f.path);
-  return list;
+  return withStored(list);
 });
-ipcMain.handle('recent-clear', () => { safeWrite('recent', 'recent.json', []); try { app.clearRecentDocuments(); } catch {} return []; });
+ipcMain.handle('recent-pasted', (_e, sha) => { const fp = pasteFile(sha); try { return fp && fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : null; } catch { return null; } });
+ipcMain.handle('recent-clear', () => { safeWrite('recent', 'recent.json', []); prunePasted([]); try { app.clearRecentDocuments(); } catch {} return []; });
 // 下标按 recent-get 返回的（过滤过的）列表算，避免删错
-ipcMain.handle('recent-remove', (_e, idx) => { const l = store.read('recent.json', []).filter((r) => r.a && r.b); l.splice(idx, 1); safeWrite('recent', 'recent.json', l); return l; });
+ipcMain.handle('recent-remove', (_e, idx) => { const l = recentList(); l.splice(idx, 1); safeWrite('recent', 'recent.json', l); prunePasted(l); return withStored(l); });
 
 // 审阅记录（1.7.3）：以前存在渲染进程的 localStorage 里，超过 120 组静默删除最旧的，写失败也不吭声
 ipcMain.on('review-get', (e, pk) => { try { e.returnValue = reviews.get(pk); } catch { e.returnValue = null; } });

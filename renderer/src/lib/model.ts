@@ -59,6 +59,8 @@ export interface FileInfo {
   mtime: number;
   birthtime: number;
   data: Uint8Array;
+  /** 2.0.3 R2：粘贴的文字（没有路径；最近比较里存本机内容） */
+  pasted?: boolean;
 }
 
 /** 读取时发现的问题（1.7.4）：页面上有字，但没能读出来 */

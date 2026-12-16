@@ -22,11 +22,13 @@ const hhmm = (ts: number) => { const d = new Date(ts); const p = (x: number) => 
  * 差异清单（规范 3.0 · 行）：检查器的主体。行高 40、圆角 12；前置 22px 编号圆（审阅后变成 ✓ / ✕ / ?），
  * 文字单行，行尾只放“需要留意”的 ⚠。悬停时通知纸面描边（onHover），点击选中。
  */
-export function ChangeList({ changes, all, sel, onSel, onHover, decisions, clauses, risks, grouped = true, cmBy }: {
+export function ChangeList({ changes, all, sel, onSel, onHover, decisions, clauses, risks, grouped = true, cmBy, just }: {
   changes: Change[]; all: Change[]; sel: number | null; onSel: (id: number) => void; onHover?: (id: number | null) => void;
   decisions?: DecMap; clauses: Map<number, string | null>; risks: Map<number, Risk>; grouped?: boolean;
   /** 1.9.5：有批注的差异行尾多一个小批注标 */
   cmBy?: Map<number, CmThread[]>;
+  /** 2.0.3 R5：刚决定、自动跳走的那一处，闪一下底色作为「已记下」 */
+  just?: number | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // 1.7.4：换筛选时先画前 FIRST 条，之后每帧补一批到 PAGE 条。一次换掉 400 行（约 2000 个节点）要 150 ms 以上，
@@ -88,7 +90,7 @@ export function ChangeList({ changes, all, sel, onSel, onHover, decisions, claus
       {groups.map((g, gi) => (
         <div className="dgroup" key={gi + g.title}>
           {g.title && <div className="grp" title={g.title}>{g.title}</div>}
-          {g.items.map((c) => <DRow key={c.id} c={c} n={order.get(c.id) ?? 0} isSel={c.id === sel} d={decisions?.[c.id]} risk={risks.get(c.id)} onSel={onSel} hov={hov} cms={cmBy?.get(c.id)} />)}
+          {g.items.map((c) => <DRow key={c.id} c={c} n={order.get(c.id) ?? 0} isSel={c.id === sel} d={decisions?.[c.id]} risk={risks.get(c.id)} onSel={onSel} hov={hov} cms={cmBy?.get(c.id)} just={c.id === just} />)}
         </div>
       ))}
       {changes.length > cap && limit >= cap && <button className="btn sm plain block" onClick={() => setCap((c) => c + PAGE)}>{t('再显示 {n} 处', { n: Math.min(PAGE, changes.length - cap) })}</button>}
@@ -102,10 +104,10 @@ export function short(s: string, n = 90) {
 }
 
 /** 清单的一行（1.7.4 按值比较）：J / K 换选中时只有前后两行重新渲染 */
-const DRow = React.memo(function DRow({ c, n, isSel, d, risk, onSel, hov, cms }: { c: Change; n: number; isSel: boolean; d?: Dec; risk?: Risk; onSel: (id: number) => void; hov: (id: number | null) => void; cms?: CmThread[] }) {
+const DRow = React.memo(function DRow({ c, n, isSel, d, risk, onSel, hov, cms, just }: { c: Change; n: number; isSel: boolean; d?: Dec; risk?: Risk; onSel: (id: number) => void; hov: (id: number | null) => void; cms?: CmThread[]; just?: boolean }) {
   const rec = d?.v ? `${t(VERDICT[d.v])}${d.by ? ' · ' + d.by : ''}${d.at ? ' · ' + hhmm(d.at) : ''}${d.note ? ' · ' + d.note : ''}` : '';
   return (
-    <button type="button" data-chg={c.id} className={`drow k-${c.kind} ${isSel ? 'sel' : ''} ${d?.v ? 'done v-' + d.v : ''}`}
+    <button type="button" data-chg={c.id} className={`drow k-${c.kind} ${isSel ? 'sel' : ''} ${d?.v ? 'done v-' + d.v : ''}${just ? ' just' : ''}`}
       onClick={() => onSel(c.id)} onMouseEnter={() => hov(c.id)} onFocus={() => hov(c.id)} aria-current={isSel}
       title={[`${t('第 {i} 处', { i: n })} · ${KIND_LABEL[c.kind]}`, rec, risk ? `${t('需要留意')}：${riskTag(risk)}` : ''].filter(Boolean).join('\n')}
       aria-label={`${KIND_LABEL[c.kind]}：${plain(c)}${rec ? '，' + rec : ''}`}>

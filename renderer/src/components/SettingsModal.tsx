@@ -308,9 +308,9 @@ export function SettingsModal({ v, set, onClose, upd, initialTab = 'general', sa
 }
 
 /** 1.9.3（F12）：按 ? 弹出的快捷键速查，和 设置 · 快捷键 同一张表 */
-export function KeysModal({ onClose }: { onClose: () => void }) {
+export function KeysModal({ onClose, onTutorial }: { onClose: () => void; /** 2.0.3：底部「看新手教程」 */ onTutorial?: () => void }) {
   return (
-    <Modal title={t('快捷键')} onClose={onClose} className="keys-dlg" footer={<button className="btn primary" autoFocus onClick={onClose}>{t('知道了')}</button>}>
+    <Modal title={t('快捷键')} onClose={onClose} className="keys-dlg" footer={<>{onTutorial && <button className="btn blue tut-link" onClick={onTutorial}>{t('看新手教程')}</button>}<span className="grow" /><button className="btn primary" autoFocus onClick={onClose}>{t('知道了')}</button></>}>
       <ShortcutRows />
       <p className="keys-note">{t('在 设置 · 快捷键 里也能看到这张表。')}</p>
     </Modal>

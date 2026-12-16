@@ -8,14 +8,17 @@ import { t } from '../lib/i18n';
 import * as I from './icons';
 import { Modal } from './Modal';
 import { TypeTag, MidName } from './ui';
+import { FilePill, ReviewBar, demoDoc } from './Shell';
+import { HintLine, ClauseHistory } from './Thread';
+import type { Change } from '../lib/engine';
 
 export type DemoKind = 'tpl' | 'lib';
-const STEP_MS = 8000;
-const W = 960, H = 540; // 场景的“真实尺寸”，按舞台宽度整体缩放
+export const STEP_MS = 8000;
+const SW = 960, SH = 540; // 场景的“真实尺寸”，按舞台宽度整体缩放（新手教程用更大的场景，见 Tutorial.tsx）
 
 /** 一步里的节拍：at 毫秒起进入这个状态；target = 光标要去的元素（data-t）；click = 到了之后点一下；zoom = 镜头推近到某个元素 */
-interface Beat { at: number; s: string; target?: string; click?: boolean; zoom?: string; drag?: boolean }
-interface Step { cap: string; beats: Beat[] }
+export interface Beat { at: number; s: string; target?: string; click?: boolean; zoom?: string; drag?: boolean; /** 减少动态效果时这一步显示哪一拍（默认最后一拍） */ key?: boolean }
+export interface Step { cap: string; beats: Beat[] }
 
 const STEPS: Record<DemoKind, () => Step[]> = {
   tpl: () => [
@@ -44,12 +47,12 @@ const STEPS: Record<DemoKind, () => Step[]> = {
       { at: 2500, s: 'pair', target: 'pair-go', zoom: 'ver-pop' }, { at: 3600, s: 'pair', target: 'pair-go', click: true },
       { at: 4200, s: 'v13', target: 'ver-chip' }] },
     { cap: t('④ 新一轮里看到「上轮」提示和条款历史'), beats: [
-      { at: 0, s: 'hint' }, { at: 800, s: 'hint', target: 'hint', zoom: 'review' }, { at: 2400, s: 'hint', target: 'reuse' },
-      { at: 3500, s: 'hint', target: 'reuse', click: true }, { at: 4100, s: 'reused', target: 'hist', zoom: 'review' }] },
+      { at: 0, s: 'hint' }, { at: 800, s: 'hint', target: 'hint', zoom: 'review' }, { at: 2400, s: 'hint', target: '.rb-hint .link' },
+      { at: 3500, s: 'hint', target: '.rb-hint .link', click: true }, { at: 4100, s: 'reused', target: 'hist', zoom: 'review' }] },
   ],
 };
 
-const reduce = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const reduce = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function DemoDialog({ kind, onClose }: { kind: DemoKind; onClose: () => void }) {
   const steps = useMemo(() => STEPS[kind](), [kind]);
@@ -79,7 +82,7 @@ export function DemoDialog({ kind, onClose }: { kind: DemoKind; onClose: () => v
   const title = kind === 'tpl' ? t('模板怎么用') : t('往来稿怎么用');
   return (
     <Modal title={title} mood="happy" onClose={onClose} className="demo-dlg">
-      <Stage kind={kind} step={si} beat={beat} still={still} />
+      <Stage step={si} beat={beat} still={still} scene={(st, s) => (kind === 'tpl' ? <TplScene step={st} s={s} /> : <LibScene step={st} s={s} />)} ghost={t('服务协议-对方修改.docx')} />
       <p className="demo-cap" aria-live="polite">{steps[si].cap}</p>
       <div className="demo-ctl">
         <div className="demo-dots" role="tablist" aria-label={t('步骤')}>
@@ -95,7 +98,7 @@ export function DemoDialog({ kind, onClose }: { kind: DemoKind; onClose: () => v
 }
 
 /** 舞台：场景按宽度缩放；镜头推近 = 再放大并把目标挪到中间；光标用过渡动画移动 */
-function Stage({ kind, step, beat, still }: { kind: DemoKind; step: number; beat: Beat; still: boolean }) {
+export function Stage({ step, beat, still, scene: render, ghost, sceneKey, w: W = SW, h: H = SH }: { step: number; beat: Beat; still: boolean; scene: (step: number, s: string) => React.ReactNode; ghost?: string; sceneKey?: string; w?: number; h?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.74);
@@ -111,7 +114,7 @@ function Stage({ kind, step, beat, still }: { kind: DemoKind; step: number; beat
   // 目标在场景坐标里的位置（不受缩放影响）
   const pos = (name?: string) => {
     const root = scene.current; if (!root || !name) return null;
-    const el = root.querySelector<HTMLElement>(`[data-t="${name}"]`); if (!el) return null;
+    const el = root.querySelector<HTMLElement>(/^[.\[#]/.test(name) ? name : `[data-t="${name}"]`); if (!el) return null;
     let x = 0, y = 0, n: HTMLElement | null = el;
     while (n && n !== root) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent as HTMLElement | null; }
     return { x, y, w: el.offsetWidth, h: el.offsetHeight };
@@ -123,13 +126,13 @@ function Stage({ kind, step, beat, still }: { kind: DemoKind; step: number; beat
     const p = pos(beat.target);
     if (p) setCur({ x: p.x + Math.min(p.w * 0.6, p.w - 6), y: p.y + p.h * 0.6 });
     if (beat.click && !still) setRipple((r) => r + 1);
-  }, [beat, step, kind, still]);
+  }, [beat, step, sceneKey, still, W, H]);
   return (
     <div className={`demo-stage${still ? ' still' : ''}`} ref={box} style={{ height: H * fit }} aria-hidden="true">
       <div className="demo-cam" style={{ transform: `scale(${fit}) translate(${cam.x}px, ${cam.y}px) scale(${cam.k})` }}>
         <div className="demo-scene" ref={scene} style={{ width: W, height: H }}>
-          {kind === 'tpl' ? <TplScene step={step} s={beat.s} /> : <LibScene step={step} s={beat.s} />}
-          {beat.drag && <div className="demo-ghost" style={{ left: cur.x - 30, top: cur.y - 18 }}><TypeTag type="docx" /><span>{t('服务协议-对方修改.docx')}</span></div>}
+          {render(step, beat.s)}
+          {beat.drag && ghost && <div className="demo-ghost" style={{ left: cur.x - 30, top: cur.y - 18 }}><TypeTag type="docx" /><span>{ghost}</span></div>}
           {!still && beat.target && <span className="demo-cursor" style={{ left: cur.x, top: cur.y }}><svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2l16.5 12.2-7.3.9 4.3 8.2-3.2 1.6-4.3-8.3L2 21.6z" style={{ fill: 'var(--l-title)', stroke: 'var(--on-solid)' }} strokeWidth="2" strokeLinejoin="round" /></svg>{ripple > 0 && beat.click && <i key={ripple} className="demo-ripple" />}</span>}
         </div>
       </div>
@@ -138,6 +141,12 @@ function Stage({ kind, step, beat, still }: { kind: DemoKind; step: number; beat
 }
 
 // ---------- 场景：用应用里同样的样式拼出来 ----------
+// 2.0.3：文件片、审阅栏、上轮提示、条款历史换成应用里的真组件（components/Shell、Thread）
+const Pill = ({ side, name, tag }: { side: 0 | 1; name: string; tag?: string }) => (
+  <span className="demo-fcw" data-t={tag}><FilePill side={side} doc={demoDoc(name)} onOpen={() => {}} onFiles={() => {}} changed={false} className="demo-fc" /></span>
+);
+const DEMO_CHG: Change = { id: 3, kind: 'mod', row: 0, before: '三十日', after: '十五日' };
+const DEMO_TH = { versions: [{ id: 'v1', n: 1, side: 'us' }, { id: 'v2', n: 2, side: 'them' }, { id: 'v3', n: 3, side: 'them' }] } as any;
 const Win = ({ children, top }: { children: React.ReactNode; top?: React.ReactNode }) => (
   <div className="demo-win">
     <div className="demo-top">{top ?? <span className="demo-brand"><I.IlloNew size={18} />DocDiff</span>}</div>
@@ -153,7 +162,7 @@ const Drop = ({ side, file, over, tag }: { side: 0 | 1; file?: string; over?: bo
 function TplScene({ step, s }: { step: number; s: string }) {
   const hasTpl = step > 0 || s === 'saved';
   if (s === 'compare') return (
-    <Win top={<><span className="filechip demo-fc"><TypeTag type="docx" /><span className="name">{t('标准服务协议')}</span></span><span className="demo-arrow">→</span><span className="filechip demo-fc"><TypeTag type="docx" /><span className="name">{t('服务协议-对方修改.docx')}</span></span></>}>
+    <Win top={<><Pill side={0} name={t('标准服务协议')} /><span className="demo-arrow">→</span><Pill side={1} name={t('服务协议-对方修改.docx')} /></>}>
       <div className="demo-cmp">
         <div className="demo-paper"><p><b>{t('第五条 付款')}</b></p><p>{t('甲方应在收到发票后')}<del>{t('三十')}</del><ins>{t('十五')}</ins>{t('日内付款。')}</p><p>{t('逾期付款的，按日支付万分之五的违约金。')}</p></div>
         <div className="demo-list">
@@ -191,26 +200,21 @@ function LibScene({ step, s }: { step: number; s: string }) {
   const vers = s === 'v2' || s === 'list2' || (step === 0) ? 2 : 3;
   const chip = isThread
     ? <button type="button" className="ver-chip demo-vc" data-t="ver-chip"><span className="nm">{t('服务协议')}</span><span className="vv">{pair}</span><I.IconDown /></button>
-    : <><span className="filechip demo-fc" data-t="chip-a"><TypeTag type="docx" /><span className="who">{t('原始')}</span><span className="name">{t('服务协议-我方.docx')}</span></span><span className="filechip demo-fc"><TypeTag type="docx" /><span className="who">{t('修改后')}</span><span className="name">{t('服务协议-对方.docx')}</span></span></>;
+    : <><Pill side={0} name={t('服务协议-我方.docx')} tag="chip-a" /><Pill side={1} name={t('服务协议-对方.docx')} /></>;
   const showPop = s === 'list2' || s === 'list3' || s === 'pair';
   return (
     <Win top={<>{chip}<span className="grow" /><span className="demo-pos">{t('第 3 / 12 处')}</span></>}>
       <div className="demo-cmp">
         <div className="demo-paper" data-t="review">
           {step === 3 ? (
-            <div className="demo-rb">
-              <div className="demo-rb-h">{t('第 3 处 · 第五条 付款 · 修改')}</div>
-              <div className="demo-rb-x"><del>{t('三十日')}</del> → <ins>{t('十五日')}</ins></div>
-              <div className="rb-hint reverted" data-t="hint"><span className="pill">{t('V2 你拒绝过这处修改，对方又改回来了')}</span><button type="button" className="link" data-t="reuse">{t('沿用：拒绝')}</button></div>
-              {s === 'reused' && <div className="demo-decided"><span className="nb v-r">✕</span>{t('已拒绝')}</div>}
-            </div>
+            <ReviewBar collapsed={false} cur={DEMO_CHG} idx={2} total={12} where={t('第五条 付款')} dec={s === 'reused' ? { v: 'r', by: '', at: 0 } as any : undefined}
+              hint={<span data-t="hint"><HintLine hint={{ kind: 'reverted', item: {} as any, round: { b: 'v2' } as any, reuse: 'r' }} th={DEMO_TH} onReuse={() => {}} /></span>}
+              note="" reviewer={t('我')} initials={t('我')} />
           ) : (<><p><b>{t('第五条 付款')}</b></p><p>{t('甲方应在收到发票后')}<del>{t('三十')}</del><ins>{t('十五')}</ins>{t('日内付款。')}</p><p>{t('逾期付款的，按日支付万分之五的违约金。')}</p></>)}
         </div>
         <div className="demo-list">
           {step === 3
-            ? <div className="insp-block clause-hist" data-t="hist"><div className="sh"><span className="t">{t('第五条 付款 · 条款历史')}</span></div>
-                <div className="ch-row"><span className="vn them">V2</span><span className="tx">{t('三十日 → 十五日')}</span><span className="v">{t('拒绝')}</span></div>
-                <div className="ch-row"><span className="vn us">V3</span><span className="tx">{t('十五日 → 三十日')}</span><span className="v">{t('我方')}</span></div></div>
+            ? <div data-t="hist"><ClauseHistory clause={t('第五条 付款')} th={DEMO_TH} items={[{ round: { b: 'v2' } as any, item: { clause: null, before: t('三十日'), after: t('十五日'), v: 'r' } }, ...(s === 'reused' ? [{ round: { b: 'v3' } as any, item: { clause: null, before: t('十五日'), after: t('三十日'), v: 'r' as const } }] : [])]} /></div>
             : [[t('三十 → 十五'), 'mod'], [t('双方另行签署补充协议'), 'ins'], [t('万分之三 → 万分之五'), 'mod']].map(([x, k], i) => <div key={i} className={`demo-row k-${k}`}><span className={`nb k-${k}`}>{i + 1}</span>{x}</div>)}
         </div>
       </div>
