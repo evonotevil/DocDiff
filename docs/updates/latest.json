@@ -1,12 +1,12 @@
 {
-  "version": "2.0.2",
-  "pubDate": "2026-12-10",
-  "notes": "· 给往来稿版本起名时，输入框现在完整显示，中文输入也不会错乱。\n· 设计规范更新到 5.1，设计稿和代码共用同一套颜色、尺寸与自动检查。",
+  "version": "2.0.3",
+  "pubDate": "2026-12-16",
+  "notes": "· 新增交互式新手教程，可从首页或帮助菜单打开。\n· 最近比较可以重新打开含粘贴文字的记录。\n· 改善有边框的 PDF 表格识别，修复导出单选样式和审阅自动跳转时的状态提示。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-2.0.2-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-2.0.2-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-Setup-2.0.2.exe",
-    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.2/DocDiff-2.0.2-win-x64.zip",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.2"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-2.0.3-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-2.0.3-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-Setup-2.0.3.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-2.0.3-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.3"
   }
 }
