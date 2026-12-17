@@ -16,9 +16,15 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
  */
 type PeekProps = { ready: boolean; error: boolean; justDone: boolean; narrow: boolean;
   /** 1.9.1 底部层级：提示条出现时气泡先收起，探头不动 */
-  quiet?: boolean };
+  quiet?: boolean;
+  /** 2.0.4：站在新比较卡片里「开始比较」左边（不再从底栏探头），气泡在头顶 */
+  inline?: boolean;
+  /** 2.0.4：站在两份文件中间时不冒气泡（会盖住文件卡），只换表情和动作 */
+  noBubble?: boolean;
+  /** 2.0.4：趴在新比较卡片上沿探头（下半身在卡片后面） */
+  perch?: boolean };
 export function HomePeek(p: PeekProps) { return useMascotOn() ? <HomePeekInner {...p} /> : null; }
-function HomePeekInner({ ready, error, justDone, narrow, quiet }: PeekProps) {
+function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble, perch }: PeekProps) {
   const on = true;
   const n = useRef(0);
   const shot = (s: Omit<Shot, 'n'>) => setShot({ ...s, n: ++n.current });
@@ -91,13 +97,13 @@ function HomePeekInner({ ready, error, justDone, narrow, quiet }: PeekProps) {
   const cur: Shot = doze ? { act: 'doze', n: -1 } : drag ? { pose: { arms: 'point', look: -3 }, line: t('放这儿！'), n: -2 } : s;
   const text = doze ? null : drag ? t('放这儿！') : bubble ? bubble.slice(bubble.indexOf('|') + 1) : null;
   return (
-    <div className={`home-peek${narrow ? ' narrow' : ''}`}>
+    <div className={`home-peek${perch ? ' perch' : inline ? ' inline' : narrow ? ' narrow' : ''}`}>
       <div className="peek-clip">
         <div className="peek-body" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onUp} onClick={onClick}>
-          <Mascot size={72} act={cur.act} pose={cur.pose} mood={cur.mood} alive={!doze} replay={cur.n} />
+          <Mascot size={perch ? 56 : inline ? 44 : 72} act={cur.act} pose={cur.pose} mood={cur.mood} alive={!doze} replay={cur.n} />
         </div>
       </div>
-      {text && !narrow && !quiet && <Bubble key={s.n + (drag ? 'd' : '')} text={text} />}
+      {text && !noBubble && (perch || inline || !narrow) && !quiet && <Bubble key={s.n + (drag ? 'd' : '')} text={text} />}
     </div>
   );
 }

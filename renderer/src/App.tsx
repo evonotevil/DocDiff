@@ -30,7 +30,7 @@ import { Modal } from './components/Modal';
 import { Mascot, Confetti, MascotOn, Bubble, useFade } from './components/Mascot';
 import { HomePeek, ReviewPeek, useReviewPeek, WaitMascot, useCare } from './components/MascotScenes';
 import { markSeen, countCompare, gate as mascotGate } from './lib/mascot/store';
-import { Wordmark } from './components/Logo';
+import { Wordmark, LogoMark } from './components/Logo';
 import { Switch, Opt, Seg, Kbd, useMedia, splitName, MidName, TypeTag, Info } from './components/ui';
 import { Select, Slider, TextInput, Textarea, Checkbox } from './components/Form';
 import * as I from './components/icons';
@@ -50,7 +50,7 @@ import { DemoDialog, type DemoKind } from './components/Demo';
 import { TutorialDialog } from './components/Tutorial';
 import { DropZone, FilePill, MODES, sideLabel, docStat, ModeItem, ReviewBar, UndoToastView, DoneStats, VERDICT_FB, VERDICT_SHORT, type Side } from './components/Shell';
 import { KeysModal } from './components/SettingsModal';
-import { TemplatesCard, TemplateCompareDialog, MatchNotice, RecentRow, EmptyCard } from './components/Library';
+import { TemplatesCard, TemplateCompareDialog, MatchNotice, RecentRow, EmptyCard, HowTo } from './components/Library';
 import { ThreadsList, VersionChip, AddVersionDialog, HintLine, ClauseHistory } from './components/Thread';
 import { hintsFor, clauseHistory } from './lib/hints';
 import { chime, warmChimes } from './lib/chime';
@@ -284,6 +284,8 @@ export default function App() {
   const noteRef = useRef<HTMLInputElement>(null);
   const narrow = useMedia('(max-width: 1180px)');
   const homeNarrow = useMedia('(max-width: 1099px)');
+  // 2.0.4：窗口矮于 640 时放置区退回 88 高的横排样式
+  const homeShort = useMedia('(max-height: 639px)');
   const [navWide, setNavWide] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const toggleNav = () => (narrow ? setNavWide((v) => !v) : setPrefs((p) => ({ ...p, navOpen: !p.navOpen })));
@@ -448,6 +450,8 @@ export default function App() {
   const [demo, setDemo] = useState<DemoKind | null>(null);
   // 2.0.3：新手教程；第一次打开时首页问一句（看过或点了「不用了」就不再问）
   const [tutorial, setTutorial] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLButtonElement>(null);
   const [tutAsked, setTutAsked] = useState(() => !!getSetting('tutorialAsked'));
   const closeTutAsk = () => { setTutAsked(true); saveSetting('tutorialAsked', 1); };
   const openTutorial = () => { closeTutAsk(); setKeysOpen(false); setDemo(null); setTutorial(true); };
@@ -1446,7 +1450,7 @@ export default function App() {
       {keysOpen && <KeysModal onClose={() => setKeysOpen(false)} onTutorial={openTutorial} />}
       {pwd && <PasswordModal name={pwd.file.name} wrong={pwd.wrong} onCancel={() => setPwd(null)} onOk={(p) => { const x = pwd; setPwd(null); loadFile(x.side, x.file, p); }} />}
       {pasteSide !== null && <PasteModal side={pasteSide} onCancel={() => setPasteSide(null)} onOk={(t) => { const s = pasteSide; setPasteSide(null); loadFile(s, textFile(t, s)); }} />}
-      {showSettings && <SettingsModal v={settingsValues} set={setSetting} onClose={() => setShowSettings(false)} initialTab={showSettings} sample={B?.type === 'docx' ? B.file.name : undefined} authors={authorsOf(A, B)}
+      {showSettings && <SettingsModal onLearn={(k) => { setShowSettings(false); if (k === 'tour') openTutorial(); else setDemo(k); }} v={settingsValues} set={setSetting} onClose={() => setShowSettings(false)} initialTab={showSettings} sample={B?.type === 'docx' ? B.file.name : undefined} authors={authorsOf(A, B)}
         upd={{ info: upd, checking: checkingUpd, onCheck: () => checkUpdate(true), onSkip: (v) => { set('skipVersion')(v); flash(t('已跳过 {v}，下次有更新的版本再提醒你', { v })); } }} />}
       {exportOpen && richRes && (
         <ExportDialog total={richRes.changes.length} undecided={richRes.changes.length - richRes.changes.filter((c) => decisions[c.id]?.v).length} risks={risks.length}
@@ -1653,10 +1657,10 @@ export default function App() {
     const tplOpen = tplDlg ? lib.templates.find((y) => y.id === tplDlg && !y.deleted) : null;
     const actThreads = live(lib.threads).filter((x) => !x.archived), archThreads = live(lib.threads).filter((x) => x.archived);
     const dropsEl = (
-      <div className="drops compact">
-        <DropZone side={0} compact doc={A} loading={busy[0]} error={errs[0]} onOpen={() => open(0)} onFiles={(f) => onFiles(0, f)} onClear={() => setDocs((d) => [null, d[1]])} onPaste={() => setPasteSide(0)} />
+      <div className={`drops ${homeShort ? 'compact' : 'tall'}`}>
+        <DropZone side={0} compact={homeShort} tall={!homeShort} doc={A} loading={busy[0]} error={errs[0]} onOpen={() => open(0)} onFiles={(f) => onFiles(0, f)} onClear={() => setDocs((d) => [null, d[1]])} onPaste={() => setPasteSide(0)} />
         <div className="vs"><button className="btn plain icon vs-ic" title={`${t('交换左右')} · ${kbd('mod+shift+S')}`} aria-label={t('交换左右')} onClick={swap}><I.IconSwap /></button></div>
-        <DropZone side={1} compact doc={B} loading={busy[1]} error={errs[1]} onOpen={() => open(1)} onFiles={(f) => onFiles(1, f)} onClear={() => setDocs((d) => [d[0], null])} onPaste={() => setPasteSide(1)} />
+        <DropZone side={1} compact={homeShort} tall={!homeShort} doc={B} loading={busy[1]} error={errs[1]} onOpen={() => open(1)} onFiles={(f) => onFiles(1, f)} onClear={() => setDocs((d) => [d[0], null])} onPaste={() => setPasteSide(1)} />
       </div>
     );
     const matchNotices = (
@@ -1685,19 +1689,38 @@ export default function App() {
       <MascotOn.Provider value={prefs.mascotWalk}>
       <div className={`app home fit${veteran ? '' : ' first'}${prefs.mascotWalk ? ' peek' : ''}`}>
         {/* 1.8.1：首页用 header / main / footer 三个区域，读屏和键盘导航能跳转 */}
+        {/* 2.0.4：品牌行跟内容对齐——字标、隐私标、帮助 / 设置排成一行，左右都和下面的卡片对齐；不画底色和分隔线 */}
         <header className="home-top drag">
-          <Wordmark size={36} sub={t('离线文档比对')} />
+          <Wordmark size={26} />
+          <span className="ht-pill">{t('全部在本机完成 · 不上传')}</span>
           <div className="spacer" />
-          <button className={`btn plain icon${updBadge ? ' has-dot' : ''}`} title={t(updBadge ? '设置（有新版本）' : '设置')} aria-label={t('设置')} onClick={() => setShowSettings('general')}><I.IconGear /></button>
+          <button ref={helpRef} type="button" className="btn sm plain" aria-haspopup="menu" aria-expanded={helpOpen} onClick={() => setHelpOpen((o) => !o)}><I.IconHelp />{t('帮助')}</button>
+          <button type="button" className={`btn sm plain${updBadge ? ' has-dot' : ''}`} title={updBadge ? t('设置（有新版本）') : undefined} onClick={() => setShowSettings('general')}><I.IconGear />{t('设置')}</button>
         </header>
+        <Popover anchor={helpRef} open={helpOpen} onClose={() => setHelpOpen(false)} width={240} className="pop-menu" label={t('帮助')} align="end">
+          <MenuItem icon={<I.IconPlay />} onClick={() => { setHelpOpen(false); openTutorial(); }}>{t('新手教程（1 分钟）')}</MenuItem>
+          <MenuItem icon={<I.IconPlay />} onClick={() => { setHelpOpen(false); setDemo('lib'); }}>{t('往来稿怎么用')}</MenuItem>
+          <MenuItem icon={<I.IconPlay />} onClick={() => { setHelpOpen(false); setDemo('tpl'); }}>{t('模板怎么用')}</MenuItem>
+          <MenuItem icon={<I.IconKeyboard />} onClick={() => { setHelpOpen(false); setShowSettings('keys'); }}>{t('帮助与快捷键')}</MenuItem>
+        </Popover>
         <main className="home-scroll">
           <div className="home-inner">
             {/* 1.9.3（F9b / F11）：第一次用和用过之后同一套三块：新比较在上，下面两张卡片撑满到底栏，内容多了在卡片里滚动 */}
               <>
+                {/* 2.0.4：对对趴在新比较卡片上沿正中探头，和 ⇄、「开始比较」在同一条中线上；气泡在右边 */}
+                <div className="new-wrap">
+                <HomePeek perch ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)} />
                 <section className="mod-card mod-new" aria-labelledby="mod-new-h">
-                  <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1 id="mod-new-h">{t('新比较')}</h1>{!veteran && <span className="mod-sub">{t('全部在这台电脑上完成，不会上传')}</span>}<span className="grow" />{!A && !B && <button className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>}</div>
-                  <div className="mod-b">{dropsEl}{matchNotices}</div>
+                  <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1 id="mod-new-h">{t('新比较')}</h1><span className="grow" />{!A && !B && <button className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>}</div>
+                  <div className="mod-b">{dropsEl}{matchNotices}
+                    {/* 2.0.4：「开始比较」从页面最底部的固定栏移进新比较卡片，对对站在按钮左边 */}
+                    <div className="new-cta">
+                      <button className="btn primary big" disabled={!canCompare} onClick={startCompare}>{t('开始比较')}</button>
+                      <span className="hint">{canCompare ? <>{t('齐了！也可以直接按')} <Kbd>Enter</Kbd></> : busy[0] || busy[1] ? t('正在读取文档…') : t('还差 {n} 个文档', { n: missing })}</span>
+                    </div>
+                  </div>
                 </section>
+                </div>
                 {!veteran && !tutAsked && !A && !B && (
                   <div className="tut-invite" role="note">
                     <Mascot size={52} />
@@ -1716,7 +1739,6 @@ export default function App() {
                           </button>
                         ))}
                       </div>
-                      {(recent.length > 0 || actThreads.length > 0) && <button type="button" className="link-btn how-btn" onClick={() => setDemo('lib')} title={t('看看往来稿怎么用（30 秒）')}>{t('怎么用')}</button>}
                       <span className="grow" />
                       {homeTab === 'recent' && recent.length > 0 && <button type="button" className="btn sm plain" onClick={async () => { await api.recentClear?.(); setRecent([]); }}>{t('清空')}</button>}
                       {homeTab === 'threads' && archThreads.length > 0 && <button type="button" className="btn sm plain" onClick={() => setShowArch(!showArch)}>{showArch ? t('返回') : t('已归档 {n}', { n: archThreads.length })}</button>}
@@ -1724,7 +1746,7 @@ export default function App() {
                     <div className="mod-b" role="tabpanel" id="mod-lib-panel" aria-labelledby={'tab-' + homeTab}>
                       {homeTab === 'recent' ? (
                         recent.length === 0
-                          ? <EmptyCard illo={<I.IlloNew size={72} />} title={t('比较过的文件会出现在这里')} desc={t('比较完可以存成往来稿，对方再发来新版本时接着比。')} demo={() => setDemo('lib')} demoLabel={t('看看往来稿怎么用（30 秒）')} />
+                          ? <EmptyCard row illo={<I.IlloNew size={52} />} title={t('比较过的文件会出现在这里')} desc={t('比较完可以存成往来稿，对方再发来新版本时接着比。')} />
                           : <div className="lib-rows">
                               {recent.map((r, i) => (
                                 <RecentRow key={i} a={r.a} b={r.b} time={timeAgo(r.time)} prog={r.a.sha && r.b.sha ? reviewProgress(pairKey(r.a.sha, r.b.sha)) : null} thread={recentThread(r)}
@@ -1740,7 +1762,7 @@ export default function App() {
                       {homeTab === 'recent' && recent.length > 0 && recent.length < 3 && <p className="lib-hint">{t('对方再发来新版本，拖进来就能接着比。')}</p>}
                     </div>
                     {/* 2.0 A1：两张卡片同结构，左卡也有底栏 */}
-                    <div className="lib-foot">{t('往来稿：对方发来新版本时接着比')}</div>
+                    <div className="lib-foot">{t('往来稿：对方发来新版本时接着比')}<span className="grow" /><HowTo onClick={() => setDemo('lib')} label={t('看看往来稿怎么用（30 秒）')} /></div>
                   </section>
                   <TemplatesCard lib={lib} threadCount={(tid) => live(lib.threads).filter((x) => x.tpl?.tid === tid).length} busy={libBusy} onUse={(tp) => setTplDlg(tp.id)} onNew={newTemplate} onAddVersion={addTplVersion}
                     onRename={renameTpl} onDelete={deleteTpl} onDeleteVersion={deleteTplVersion} onDemo={() => setDemo('tpl')} />
@@ -1748,12 +1770,6 @@ export default function App() {
               </>
           </div>
         </main>
-        <footer className="home-cta">
-          <HomePeek ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)} />
-          {canCompare
-            ? <><span className="hint">{t('也可以直接按')} <Kbd>Enter</Kbd></span><button className="btn primary big" onClick={startCompare}>{t('开始比较')}</button></>
-            : <><span className="hint">{busy[0] || busy[1] ? t('正在读取文档…') : t('还差 {n} 个文档', { n: missing })}</span><button className="btn primary big" disabled>{t('开始比较')}</button></>}
-        </footer>
         {tplOpen && <TemplateCompareDialog tpl={tplOpen} B={B} bBusy={busy[1]} onPickB={() => open(1)} onDropB={(fs) => fs[0] && loadFile(1, fs[fs.length - 1])} onStart={startFromTemplate} onClose={() => setTplDlg(null)} />}
         {careCard}
         {modals}

@@ -29,16 +29,44 @@ export const MODES = [
 ];
 
 // ---------- 首页组件 ----------
-export function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, onPaste, compact, over }: {
+export function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, onPaste, compact, tall, over }: {
   side: Side; doc: DocModel | null; loading: boolean; error: string | null;
   onOpen: () => void; onFiles: (f: FileInfo[]) => void; onClear: () => void; onPaste: () => void;
   /** 老用户首页（beta.7 · H）：一行写清是哪一边 + 两个按钮，约 88 高；整块照旧能拖放 */
   compact?: boolean;
+  /** 2.0.4 首页：168 高；空时竖排说明 + 两个按钮，放好后是文件卡（大图标 + 文件名，更换 / 移除在右上角） */
+  tall?: boolean;
   /** 说明动画 / 教程里演示「拖进来」时强制显示拖入状态 */
   over?: boolean;
 }) {
   const d0 = useDrop(onFiles);
   const d = over ? { ...d0, over: true } : d0;
+  const paras = doc ? doc.blocks.filter((b) => b.kind === 'tr' || b.runs.length).length : 0;
+  const notes = <>
+    {doc?.type === 'pdf' && doc.blocks.length === 0 && <Notice tone="warn" className="stack dz-note" title={t('没读到文字，可能是扫描件。')}>{t('比较后用「OCR 文本」或「图像」模式。')}</Notice>}
+    {error && <Notice tone="err" className="stack dz-note" title={error} />}
+  </>;
+  if (tall) return (
+    <div className={`drop tall ${d.over ? 'over' : ''} ${doc ? 'filled' : ''}`} {...d.props}>
+      {loading ? <><div className="spinner" /><div className="hint">{t('正在读取…')}</div></>
+        : doc ? <>
+          <div className="dz-top">
+            <span className="label">{sideLabel(side)}</span><span className="grow" />
+            <button type="button" className="btn sm plain icon" onClick={onOpen} title={t('更换')} aria-label={`${t('更换')} · ${sideLabel(side)}`}><I.IconRefresh /></button>
+            <button type="button" className="btn sm plain icon" onClick={onClear} title={t('移除')} aria-label={`${t('移除')} · ${sideLabel(side)}`}><I.IconX /></button>
+          </div>
+          <div className="dz-file">
+            <I.FileGlyph type={doc.type} size={52} />
+            <div className="dz-name"><div className="name" title={doc.file.name}>{doc.file.name}</div><div className="sub">{docStat(doc)} · {t('{n} 段', { n: paras })}</div></div>
+          </div>
+        </> : <>
+          <div className="title">{t('拖入{s}', { s: sideLabel(side) })}</div>
+          <div className="hint">{t('支持 Word（.docx）、PDF、TXT')}</div>
+          <div className="acts"><button className="btn sm blue" onClick={onOpen} title={`${t('选择文件')} · ${kbd(side ? 'mod+shift+O' : 'mod+O')}`}><I.IconUpload />{t('选择文件')}</button><button className="btn sm" onClick={onPaste}><I.IconPaste />{t('粘贴文字')}</button></div>
+        </>}
+      {notes}
+    </div>
+  );
   if (compact) return (
     <div className={`drop compact ${d.over ? 'over' : ''} ${doc ? 'filled' : ''}`} {...d.props}>
       <div className="dz-txt">

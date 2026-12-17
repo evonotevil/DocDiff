@@ -2078,3 +2078,77 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 .demo-paper .review-bar { grid-template-columns: auto minmax(0, 1fr); margin: 0; box-shadow: none; }
 .demo-paper .review-bar .rb-acts { grid-column: 2; justify-content: flex-start; }
 .demo-paper .review-bar .rb-acts .chip { display: none; }
+
+/* =========================================================
+   2.0.4 首页：原生标题栏、放置区 168、「开始比较」进新比较卡片、
+   两栏按内容高度（空白留在页面底部）、底栏「看看怎么用」
+   ========================================================= */
+.home-top { position: relative; height: 52px; border-bottom: 0; background: transparent; gap: var(--space-2);
+  padding-left: max(var(--space-8), calc((100% - 1080px) / 2 + var(--space-8))); padding-right: max(var(--space-8), calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 与 .home-inner 的最大宽度一致 */
+[data-platform='mac'] .home-top { padding-left: max(92px, calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 窗口按钮区 */
+[data-chrome='overlay'] .home-top { padding-right: max(150px, calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 窗口按钮区 */
+.home-top .wordmark { font-size: var(--fs-20); gap: var(--space-1-5); }
+.home-top .ht-pill { margin-left: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--feather-tint); color: var(--feather-ink); font-size: var(--fs-12); font-weight: 800; white-space: nowrap; }
+.home-top .btn.sm.plain { color: var(--text-2); }
+@media (max-width: 760px) { .home-top .ht-pill { display: none; } }
+.home.fit .home-inner { padding-top: var(--space-2); }
+.home.peek .home-inner { padding-bottom: var(--space-6); }
+/* 放置区：168 高 */
+.drops.tall { align-items: stretch; }
+.drop.tall { min-height: 168px; height: 168px; padding: var(--space-4) var(--space-4); gap: var(--space-2); border-width: 2px; }
+.drop.tall .title { font-size: var(--fs-18); font-weight: 900; color: var(--title); }
+.drop.tall .hint { font-size: var(--fs-13); color: var(--text-2); }
+.drop.tall .acts { margin-top: var(--space-2); }
+.drop.tall.over { transform: none; }
+.drop.tall.filled { justify-content: flex-start; align-items: stretch; text-align: left; padding: var(--space-3) var(--space-3) var(--space-4) var(--space-4); border-bottom-width: 4px; }
+.drop.tall .dz-top { display: flex; align-items: center; gap: var(--space-1); }
+.drop.tall .dz-top .label { position: static; font-size: var(--fs-12); font-weight: 800; color: var(--text-2); letter-spacing: 0; }
+.drop.tall .dz-top .grow { flex: 1; }
+.drop.tall .dz-top .btn.icon { color: var(--text-2); }
+.drop.tall .dz-file { flex: 1; min-height: 0; display: flex; align-items: center; gap: var(--space-4); padding-right: var(--space-2); }
+.drop.tall .dz-file > svg { flex: none; }
+.drop.tall .dz-name { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.drop.tall .dz-name .name { font-size: var(--fs-15); font-weight: 900; color: var(--title); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+.drop.tall .dz-name .sub { font-size: var(--fs-12); color: var(--text-3); font-weight: 700; }
+.drop.tall .dz-note { margin-top: var(--space-1); }
+/* 「开始比较」行 */
+.new-cta { display: flex; flex-direction: column; align-items: center; gap: var(--space-1-5); padding-top: var(--space-1); }
+.new-cta .hint { font-size: var(--fs-12); }
+.drops .vs { flex-direction: column; gap: var(--space-1); }
+.new-cta .hint { color: var(--text-3); font-weight: 800; display: flex; align-items: center; gap: var(--space-1-5); }
+.new-cta .btn.big { min-width: 240px; }
+.home-peek.inline { position: relative; left: auto; bottom: auto; width: 44px; height: 44px; flex: none; }
+.home-peek.inline .peek-clip { position: static; width: auto; height: auto; clip-path: none; }
+.home-peek.inline .peek-body { position: static; transform: none; }
+.home-peek.inline .m-bubble { left: auto; right: calc(100% + 10px); bottom: 8px; white-space: nowrap; }
+.home-peek.inline .m-bubble::before { left: auto; right: -7px; bottom: 9px; border-left: 0; border-bottom: 0; border-top: 2px solid var(--swan); border-right: 2px solid var(--swan); }
+/* 两栏按内容高度：两张一样高（取高的），内容多时最多到窗口底部，卡片内滚动 */
+.home.fit .home-inner { flex: 1 1 0; min-height: 0; }
+.home.fit .lib-cols { flex: 0 1 auto; min-height: 220px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+.mod-lib .mod-b, .mod-tpl .mod-b { flex: 1 1 auto; }
+@media (max-height: 639px) { .home.fit .lib-cols { flex: none; height: auto; min-height: 220px; } .home.fit .home-inner { flex: 1 0 auto; } }
+/* 横排的小空状态 */
+.empty-card.row { height: auto; min-height: 0; flex-direction: row; justify-content: center; text-align: left; gap: var(--space-4); padding: var(--space-4) var(--space-4); }
+.empty-card.row .ec-tx { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.empty-card.row .ec-t { margin: 0; }
+/* 底栏「看看怎么用（30 秒）」 */
+.lib-foot .grow { flex: 1; }
+.lib-foot .how-link { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-12); font-weight: 800; color: var(--macaw); }
+.lib-foot .how-link svg { width: 14px; height: 14px; }
+.mod-lib .lib-foot .how-link, .mod-tpl .lib-foot .how-link { width: auto; height: auto; padding: 0; white-space: nowrap; }
+/* 2.0.4：设置 · 帮助与快捷键 */
+.learn-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.learn-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-3); border: 2px solid var(--swan); border-radius: var(--radius-l); text-align: center; }
+.learn-card b { font-size: var(--fs-14); font-weight: 900; color: var(--title); margin-top: var(--space-1); }
+.learn-card span { font-size: var(--fs-12); color: var(--text-3); font-weight: 700; }
+.learn-card .btn { margin-top: var(--space-2); }
+.home.fit .mod-new, .home.fit .tut-invite { flex: none; } /* 2.0.4：列表很长时新比较卡片不被压扁 */
+.mod-lib .mod-b:has(> .empty-card.row), .mod-tpl .mod-b:has(> .empty-card.row) { display: flex; align-items: center; justify-content: center; }
+/* 2.0.4 M2：对对趴在新比较卡片上沿正中探头 */
+.new-wrap { position: relative; flex: none; margin-top: 36px; } /* token-exempt: 探头露出的高度 */
+.new-wrap > .mod-new { position: relative; z-index: 1; }
+.home-peek.perch { position: absolute; left: 50%; top: 0; bottom: auto; width: 56px; height: 56px; transform: translate(-50%, -40px); z-index: 0; }
+.home-peek.perch .peek-clip { position: static; width: auto; height: auto; clip-path: none; }
+.home-peek.perch .peek-body { position: static; transform: none; }
+.home-peek.perch .m-bubble { left: 64px; right: auto; bottom: 24px; white-space: nowrap; z-index: 2; }
+.demo-scene .tut-home .home-main { overflow: visible; }

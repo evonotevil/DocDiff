@@ -15,12 +15,16 @@ const md = (ms: number) => { const d = new Date(ms); return isEn() ? fmtShortDat
 
 /** 首页「模板」栏（1.8） */
 /** 1.9.3（F9b / F11）：空卡片——72px 插画 + 一句标题 + 一句说明；往来稿、模板的空卡片多一个“看看怎么用” */
-export function EmptyCard({ illo, title, desc, demo, demoLabel }: { illo: React.ReactNode; title: string; desc: string; demo?: () => void; demoLabel?: string }) {
+/** 2.0.4：卡片底栏右边的「看看怎么用（30 秒）」，往来稿和模板同一写法 */
+export function HowTo({ onClick, label }: { onClick: () => void; label: string }) {
+  return <button type="button" className="link-btn how-link" onClick={onClick} title={label}><I.IconPlay />{t('看看怎么用（30 秒）')}</button>;
+}
+
+export function EmptyCard({ illo, title, desc, demo, demoLabel, row }: { illo: React.ReactNode; title: string; desc: string; demo?: () => void; demoLabel?: string; /** 2.0.4 首页：横排的小空状态 */ row?: boolean }) {
   return (
-    <div className="empty-card">
+    <div className={`empty-card${row ? ' row' : ''}`}>
       {illo}
-      <p className="ec-t">{title}</p>
-      <p className="ec-d">{desc}</p>
+      {row ? <div className="ec-tx"><p className="ec-t">{title}</p><p className="ec-d">{desc}</p></div> : <><p className="ec-t">{title}</p><p className="ec-d">{desc}</p></>}
       {demo && <button type="button" className="link-btn ec-demo" onClick={demo}><I.IconPlay />{demoLabel || t('看看怎么用（30 秒）')}</button>}
     </div>
   );
@@ -38,16 +42,16 @@ export function TemplatesCard({ lib, threadCount, onUse, onNew, onAddVersion, on
     <section className="mod-card mod-tpl" aria-labelledby="mod-tpl-h">
       <div className="mod-h"><span className="mod-illo"><I.IlloTpl /></span>
         <h2 id="mod-tpl-h">{t('模板')}</h2>{tpls.length > 0 && <span className="cnt">{tpls.length}</span>}
-        {tpls.length > 0 && onDemo && <button type="button" className="btn sm plain icon demo-btn" onClick={onDemo} title={t('看看模板怎么用（30 秒）')} aria-label={t('看看模板怎么用（30 秒）')}><I.IconPlay /></button>}
         <span className="grow" />
         <button type="button" className="btn sm" onClick={onNew} disabled={busy}><I.IconPlusDoc />{t('新建模板')}</button>
       </div>
       <div className="mod-b">
       {tpls.length === 0
-        ? <EmptyCard illo={<I.IlloTpl size={72} />} title={t('把标准合同存成模板')} desc={t('对方改稿来了，只放对方的文件就能比。')} demo={onDemo} />
+        ? <EmptyCard row illo={<I.IlloTpl size={52} />} title={t('把标准合同存成模板')} desc={t('对方改稿来了，只放对方的文件就能比。')} />
         : <div className="lib-rows">{tpls.map((tp) => <TemplateRow key={tp.id} tpl={tp} n={threadCount(tp.id)} onUse={onUse} onAddVersion={onAddVersion} onRename={onRename} onDelete={onDelete} onDeleteVersion={onDeleteVersion} />)}</div>}
       </div>
-      <p className="lib-foot">{t('模板只存你自己的标准稿')}<Info label={t('模板')}>{t('存的是拷贝；原文件挪走、改名都不影响。对方改稿来了，DocDiff 会自动找出对方是在哪一版上改的。')}</Info></p>
+      <p className="lib-foot">{t('模板只存你自己的标准稿')}<Info label={t('模板')}>{t('存的是拷贝；原文件挪走、改名都不影响。对方改稿来了，DocDiff 会自动找出对方是在哪一版上改的。')}</Info>
+        {onDemo && <><span className="grow" /><HowTo onClick={onDemo} label={t('看看模板怎么用（30 秒）')} /></>}</p>
     </section>
   );
 }

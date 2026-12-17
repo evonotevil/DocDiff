@@ -13,6 +13,7 @@ import { clauseMap, rowClauses, detectRisks, defaultKeywords, type Risk } from '
 import { buildThreads, cmView, type CmThread } from '../lib/comments';
 import type { DecMap, Verdict } from '../lib/review';
 import { Modal } from './Modal';
+import { Mascot } from './Mascot';
 import { Stage, STEP_MS, reduce, type Beat, type Step } from './Demo';
 import { DropZone, FilePill, ModeItem, ReviewBar, UndoToastView, DoneStats } from './Shell';
 import { ChangeList } from './ChangeList';
@@ -73,7 +74,7 @@ const CHAPTERS: Chapter[] = [
       { at: 2300, s: 'paste', target: '.tut-paste textarea', zoom: '.tut-paste' }, { at: 4600, s: 'paste2', target: '.tut-paste .btn.primary', zoom: '.tut-paste', key: true }, { at: 5800, s: 'paste2', target: '.tut-paste .btn.primary', click: true },
       { at: 6400, s: 'empty', target: '.mod-new .mod-h .btn' }] },
     { cap: t('③ 点「开始比较」；比较哪些内容，在比较范围里看'), beats: [
-      { at: 0, s: 'ab' }, { at: 700, s: 'ab', target: '.home-cta .btn.primary' }, { at: 1900, s: 'ab', target: '.home-cta .btn.primary', click: true },
+      { at: 0, s: 'ab' }, { at: 700, s: 'ab', target: '.new-cta .btn.primary' }, { at: 1900, s: 'ab', target: '.new-cta .btn.primary', click: true },
       { at: 2600, s: 'cmp' }, { at: 3800, s: 'scope', target: '.tut-scope', zoom: '.tut-scope' }] },
   ] },
   { title: '看差异', steps: () => [
@@ -202,21 +203,23 @@ function HomeScene({ step, s, d }: { step: number; s: string; d: TutData }) {
   return (
     <div className="app home fit tut-home">
       <main className="home-main">
+        <div className="new-wrap"><div className="home-peek perch"><Mascot size={56} mood={a && b ? 'cheer' : undefined} /></div>
         <section className="mod-card mod-new">
-          <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1>{t('新比较')}</h1><span className="mod-sub">{t('全部在这台电脑上完成，不会上传')}</span><span className="grow" />{!a && <button className="btn sm">{t('用示例合同试一下')}</button>}</div>
+          <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1>{t('新比较')}</h1><span className="grow" />{!a && <button className="btn sm">{t('用示例合同试一下')}</button>}</div>
           <div className="mod-b">
-            <div className="drops">
-              <DropZone side={0} doc={a ? d.A : null} loading={false} error={null} over={s === 'drag1'} onOpen={noop} onFiles={noop} onClear={noop} onPaste={noop} />
+            <div className="drops tall">
+              <DropZone side={0} tall doc={a ? d.A : null} loading={false} error={null} over={s === 'drag1'} onOpen={noop} onFiles={noop} onClear={noop} onPaste={noop} />
               <div className="vs"><span className="btn plain icon vs-ic"><I.IconSwap /></span></div>
-              <DropZone side={1} doc={b ? d.B : null} loading={false} error={null} over={s === 'drag3'} onOpen={noop} onFiles={noop} onClear={noop} onPaste={noop} />
+              <DropZone side={1} tall doc={b ? d.B : null} loading={false} error={null} over={s === 'drag3'} onOpen={noop} onFiles={noop} onClear={noop} onPaste={noop} />
+            </div>
+            <div className="new-cta">
+              <button className="btn primary big" disabled={!(a && b)}>{t('开始比较')}</button>
+              <span className="hint">{a && b ? <>{t('齐了！也可以直接按')} <Kbd>Enter</Kbd></> : t('还差 {n} 个文档', { n: 2 - (a ? 1 : 0) - (b ? 1 : 0) })}</span>
             </div>
           </div>
         </section>
+        </div>
       </main>
-      <footer className="home-cta">
-        {a && b ? <><span className="hint">{t('也可以直接按')} <Kbd>Enter</Kbd></span><button className="btn primary big">{t('开始比较')}</button></>
-          : <><span className="hint">{t('还差 {n} 个文档', { n: 2 - (a ? 1 : 0) - (b ? 1 : 0) })}</span><button className="btn primary big" disabled>{t('开始比较')}</button></>}
-      </footer>
       <span className="tut-anchor tut-ghost-a" style={{ left: 120, top: 600 }} />
       <span className="tut-anchor tut-ghost-b" style={{ left: 980, top: 600 }} />
       {(s === 'paste' || s === 'paste2') && (

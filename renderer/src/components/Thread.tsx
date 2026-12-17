@@ -25,7 +25,7 @@ export function ThreadsList({ threads, archived, onOpen, onRename, onArchive, on
   threads: Thread[]; archived?: boolean; onOpen: (th: Thread) => void; onRename: (th: Thread, name: string) => void;
   onArchive: (th: Thread, on: boolean) => void; onDelete: (th: Thread) => void; onDemo?: () => void;
 }) {
-  if (threads.length === 0 && !archived) return <EmptyCard illo={<I.IlloLib size={72} />} title={t('还没有往来稿')} desc={t('比较完点工具栏的文件片，或最近比较里的「…」，存为往来稿；对方再发来新版本时接着比。')} demo={onDemo} />;
+  if (threads.length === 0 && !archived) return <EmptyCard row illo={<I.IlloLib size={52} />} title={t('还没有往来稿')} desc={t('比较完点工具栏的文件片，或最近比较里的「…」，存为往来稿；对方再发来新版本时接着比。')} />;
   return <div className="lib-rows">{threads.map((th) => <ThreadRow key={th.id} th={th} onOpen={onOpen} onRename={onRename} onArchive={onArchive} onDelete={onDelete} />)}</div>;
 }
 

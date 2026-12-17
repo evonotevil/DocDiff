@@ -90,6 +90,7 @@ export const IconDownload = () => <S d={<><path d="M8 2.2v7.3" /><path d="M5 6.8
 export const IconFocus = () => <S d={<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9.5 6.5M2.5 13.5l4-4" />} />;
 export const IconUnfocus = () => <S d={<path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4" />} />;
 export const IconMore = () => <S d={<path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth={2.6} />} />;
+export const IconHelp = () => <S d={<><circle cx="8" cy="8" r="6.2" /><path d="M6.3 6.2a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.6-.8 1.1v.3M8 11.3h.01" /></>} />;
 export const IconInfo = () => <S d={<><circle cx="8" cy="8" r="6.2" /><path d="M8 7.2v3.8M8 5h.01" /></>} />;
 export const IconOk = () => <S d={<><circle cx="8" cy="8" r="6.2" /><path d="M5.4 8.2l1.8 1.8 3.4-3.6" /></>} />;
 export const IconErr = () => <S d={<><circle cx="8" cy="8" r="6.2" /><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" /></>} />;

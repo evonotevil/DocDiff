@@ -197,10 +197,12 @@ function ReviewStorage() {
   );
 }
 
-export function SettingsModal({ v, set, onClose, upd, initialTab = 'general', sample, authors = [] }: {
+export function SettingsModal({ v, set, onClose, upd, initialTab = 'general', sample, authors = [], onLearn }: {
   sample?: string;
   /** 1.9.5：当前两份文件里读到的批注作者 */
   authors?: string[];
+  /** 2.0.4：「帮助与快捷键」里的三张学习卡 */
+  onLearn?: (k: 'tour' | 'lib' | 'tpl') => void;
   v: SettingsValues; set: <K extends keyof SettingsValues>(k: K, val: SettingsValues[K]) => void; onClose: () => void;
   upd: Omit<React.ComponentProps<typeof UpdateSection>, 'auto' | 'setAuto'>; initialTab?: Tab;
 }) {
@@ -208,7 +210,7 @@ export function SettingsModal({ v, set, onClose, upd, initialTab = 'general', sa
   const [resetDone, setResetDone] = useState(false);
   const tabs: [Tab, string, React.ReactNode][] = [
     ['general', t('通用'), <I.IconGear key="g" />], ['review', t('审阅'), <I.IconOk key="r" />], ['files', isEn() ? 'Redlines' : t('审阅稿与定稿'), <I.IconFileCheck key="f" />], ['risk', t('需要留意'), <I.IconWarn key="w" />],
-    ['keys', t('快捷键'), <I.IconKeyboard key="k" />], ['storage', t('存储'), <I.IconStorage key="s" />], ['about', isEn() ? 'About' : t('关于与更新'), <I.IconRefresh key="a" />],
+    ['keys', t('帮助与快捷键'), <I.IconHelp key="k" />], ['storage', t('存储'), <I.IconStorage key="s" />], ['about', isEn() ? 'About' : t('关于与更新'), <I.IconRefresh key="a" />],
   ];
   return (
     <Modal title={t('设置')} onClose={onClose} className="settings-modal">
@@ -291,7 +293,17 @@ export function SettingsModal({ v, set, onClose, upd, initialTab = 'general', sa
               </div>
             </>
           )}
-          {tab === 'keys' && <><p className="keys-note top">{t('随时按 ? 打开这张表。')}</p><ShortcutRows /></>}
+          {tab === 'keys' && <>
+            {onLearn && <>
+              <h3 className="set-sh">{t('先看一遍')}</h3>
+              <div className="learn-cards">
+                {([['tour', <Mascot key="m" size={44} />, t('新手教程'), t('1 分钟 · 比较、审阅、交付')], ['lib', <I.IlloLib key="l" size={44} />, t('往来稿怎么用'), t('30 秒')], ['tpl', <I.IlloTpl key="t" size={44} />, t('模板怎么用'), t('30 秒')]] as const).map(([k, il, ti, de]) => (
+                  <div key={k} className="learn-card">{il}<b>{ti}</b><span>{de}</span><button type="button" className="btn sm blue" onClick={() => onLearn(k)}><I.IconPlay />{t('播放')}</button></div>
+                ))}
+              </div>
+              <h3 className="set-sh">{t('快捷键')}</h3>
+            </>}
+            <p className="keys-note top">{t('随时按 ? 打开这张表。')}</p><ShortcutRows /></>}
           {tab === 'about' && (
             <>
               <UpdateSection {...upd} auto={v.autoCheckUpdate} setAuto={(x) => set('autoCheckUpdate', x)} />

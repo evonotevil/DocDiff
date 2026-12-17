@@ -47,4 +47,16 @@ export const EN_203: Record<string, string> = {
   '花 1 分钟看看怎么比较、审阅和交付。': 'Take a minute to see how to compare, review and hand over.',
   '看新手教程': 'Watch the tour',
   '不用了': 'No thanks',
+  // 2.0.4 首页 · 帮助
+  '帮助': 'Help',
+  '新手教程（1 分钟）': 'Getting started (1 min)',
+  '帮助与快捷键': 'Help & shortcuts',
+  '先看一遍': 'Watch first',
+  '新手教程': 'Getting started',
+  '1 分钟 · 比较、审阅、交付': '1 min · compare, review, hand over',
+  '30 秒': '30 s',
+  '往来稿怎么用': 'How negotiations work',
+  '模板怎么用': 'How templates work',
+  '全部在本机完成 · 不上传': 'Runs on this computer · nothing uploaded',
+  '齐了！也可以直接按': 'All set! Or just press',
 };
