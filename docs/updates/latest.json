@@ -1,12 +1,12 @@
 {
-  "version": "2.0.3",
-  "pubDate": "2026-12-16",
-  "notes": "· 新增交互式新手教程，可从首页或帮助菜单打开。\n· 最近比较可以重新打开含粘贴文字的记录。\n· 改善有边框的 PDF 表格识别，修复导出单选样式和审阅自动跳转时的状态提示。",
+  "version": "2.0.4",
+  "pubDate": "2026-12-17",
+  "notes": "· 首页的文件放置区、文件卡和「开始比较」重新布局，矮窗口会自动切换为紧凑样式。\n· 首页帮助菜单与设置中的「帮助与快捷键」集中提供教程、往来稿和模板说明。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-2.0.3-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-2.0.3-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-Setup-2.0.3.exe",
-    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.3/DocDiff-2.0.3-win-x64.zip",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.3"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.4/DocDiff-2.0.4-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.4/DocDiff-2.0.4-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.4/DocDiff-Setup-2.0.4.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.4/DocDiff-2.0.4-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.4"
   }
 }
