@@ -24,35 +24,43 @@ export function EmptyCard({ illo, title, desc, demo, demoLabel, row }: { illo: R
   return (
     <div className={`empty-card${row ? ' row' : ''}`}>
       {illo}
-      {row ? <div className="ec-tx"><p className="ec-t">{title}</p><p className="ec-d">{desc}</p></div> : <><p className="ec-t">{title}</p><p className="ec-d">{desc}</p></>}
-      {demo && <button type="button" className="link-btn ec-demo" onClick={demo}><I.IconPlay />{demoLabel || t('看看怎么用（30 秒）')}</button>}
+      {row ? <div className="ec-tx"><p className="ec-t">{title}</p><p className="ec-d">{desc}</p>{demo && <button type="button" className="link-btn ec-demo" onClick={demo}><I.IconPlay />{demoLabel || t('看看怎么用（30 秒）')}</button>}</div>
+        : <><p className="ec-t">{title}</p><p className="ec-d">{desc}</p>{demo && <button type="button" className="link-btn ec-demo" onClick={demo}><I.IconPlay />{demoLabel || t('看看怎么用（30 秒）')}</button>}</>}
     </div>
   );
 }
 
-export function TemplatesCard({ lib, threadCount, onUse, onNew, onAddVersion, onRename, onDelete, onDeleteVersion, busy, onDemo }: {
-  onDemo?: () => void;
-  lib: Lib; threadCount: (tid: string) => number;
-  onUse: (tpl: Template) => void; onNew: () => void; onAddVersion: (tpl: Template) => void;
+/** 2.0.5：首页记录卡「模板」页签里的列表（不带卡片外框，搜索词由外面传入） */
+export function TemplatesList({ lib, threadCount, onUse, onAddVersion, onRename, onDelete, onDeleteVersion, query = '' }: {
+  lib: Lib; threadCount: (tid: string) => number; query?: string;
+  onUse: (tpl: Template) => void; onAddVersion: (tpl: Template) => void;
   onRename: (tpl: Template, name: string) => void; onDelete: (tpl: Template) => void; onDeleteVersion: (tpl: Template, v: TplVersion) => void;
-  busy?: boolean;
 }) {
-  const tpls = live(lib.templates);
+  const all = live(lib.templates);
+  const q = query.trim().toLowerCase();
+  const tpls = q ? all.filter((x) => x.name.toLowerCase().includes(q) || x.versions.some((v) => v.label.toLowerCase().includes(q))) : all;
+  if (all.length === 0) return <EmptyCard row illo={<I.IlloTpl size={52} />} title={t('把标准合同存成模板')} desc={t('对方改稿来了，只放对方的文件就能比。')} />;
+  if (tpls.length === 0) return <NoMatch q={query} />;
+  return <div className="lib-rows">{tpls.map((tp) => <TemplateRow key={tp.id} tpl={tp} n={threadCount(tp.id)} onUse={onUse} onAddVersion={onAddVersion} onRename={onRename} onDelete={onDelete} onDeleteVersion={onDeleteVersion} />)}</div>;
+}
+
+/** 2.0.5：搜索没有结果 */
+export function NoMatch({ q }: { q: string }) {
+  return <p className="lib-nomatch" role="status">{t('没有找到「{q}」', { q: q.trim() })}</p>;
+}
+
+/** 2.0.5：记录行右侧的审阅状态——进度条 + 已决定 / 全部；审完打勾；没开始写「未开始」 */
+export function RowStatus({ prog, saving, text }: { prog?: { total: number; decided: number } | null; saving?: boolean; text?: string }) {
+  const has = !!(prog && prog.total);
+  const done = has && prog!.decided >= prog!.total;
   return (
-    <section className="mod-card mod-tpl" aria-labelledby="mod-tpl-h">
-      <div className="mod-h"><span className="mod-illo"><I.IlloTpl /></span>
-        <h2 id="mod-tpl-h">{t('模板')}</h2>{tpls.length > 0 && <span className="cnt">{tpls.length}</span>}
-        <span className="grow" />
-        <button type="button" className="btn sm" onClick={onNew} disabled={busy}><I.IconPlusDoc />{t('新建模板')}</button>
-      </div>
-      <div className="mod-b">
-      {tpls.length === 0
-        ? <EmptyCard row illo={<I.IlloTpl size={52} />} title={t('把标准合同存成模板')} desc={t('对方改稿来了，只放对方的文件就能比。')} />
-        : <div className="lib-rows">{tpls.map((tp) => <TemplateRow key={tp.id} tpl={tp} n={threadCount(tp.id)} onUse={onUse} onAddVersion={onAddVersion} onRename={onRename} onDelete={onDelete} onDeleteVersion={onDeleteVersion} />)}</div>}
-      </div>
-      <p className="lib-foot">{t('模板只存你自己的标准稿')}<Info label={t('模板')}>{t('存的是拷贝；原文件挪走、改名都不影响。对方改稿来了，DocDiff 会自动找出对方是在哪一版上改的。')}</Info>
-        {onDemo && <><span className="grow" /><HowTo onClick={onDemo} label={t('看看模板怎么用（30 秒）')} /></>}</p>
-    </section>
+    <span className={`rc-st rr-st${saving ? ' busy' : done ? ' done' : has ? ' part' : ''}`} role={saving ? 'status' : undefined}>
+      {saving ? <><span className="spin-dot" aria-hidden="true" />{t('正在存为往来稿…')}</>
+        : text !== undefined ? text
+        : done ? <><I.IconOk />{t('已审完')}</>
+        : has ? <><span className="rr-bar" aria-hidden="true"><i style={{ width: `${Math.round((prog!.decided / prog!.total) * 100)}%` }} /></span>{t('{d} / {n}', { d: prog!.decided, n: prog!.total })}</>
+        : t('未开始')}
+    </span>
   );
 }
 
@@ -64,18 +72,20 @@ function TemplateRow({ tpl, n, onUse, onAddVersion, onRename, onDelete, onDelete
   const [menu, setMenu] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
   const latest = tpl.versions[tpl.versions.length - 1];
-  const meta = [t('{n} 个版本', { n: tpl.versions.length }), latest ? t('最新 {v}', { v: latest.label }) : '', n ? t('{n} 份往来稿', { n }) : ''].filter(Boolean).join(' · ');
   return (
     // 1.8.1：行本身不是按钮（里面还有“…”），“打开”由铺满整行的透明按钮承担，避免嵌套交互
-    <div className="lib-row">
+    // 2.0.5：和最近比较、往来稿同一套列——类型 · 名称 · 版本 · 时间 · 状态 · 更多
+    <div className="lib-row rec-row">
       {edit === null && <button type="button" className="row-open" title={tpl.name} aria-label={t('用模板「{n}」比较', { n: tpl.name })} onClick={() => onUse(tpl)} />}
       <TypeTag type={latest?.file.ext || 'docx'} />
       {edit !== null
-        ? <input className="tin s lib-edit" autoFocus value={edit} onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit(e.target.value)}
+        ? <input className="tin s lib-edit rc-name" autoFocus value={edit} onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit(e.target.value)}
             onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && edit.trim()) { onRename(tpl, edit.trim()); setEdit(null); } if (e.key === 'Escape') setEdit(null); }}
             onBlur={() => { if (edit.trim() && edit.trim() !== tpl.name) onRename(tpl, edit.trim()); setEdit(null); }} aria-label={t('模板名称')} />
-        : <span className="nm" title={tpl.name}>{tpl.name}</span>}
-      <span className="meta">{meta}</span>
+        : <span className="rc-name nm" title={tpl.name}>{tpl.name}</span>}
+      <span className="rc-ver">{t('{n} 个版本', { n: tpl.versions.length })}{latest ? ' · ' + t('最新 {v}', { v: latest.label }) : ''}</span>
+      <span className="rc-time">{latest ? md(latest.added) : ''}</span>
+      <RowStatus text={n ? t('{n} 份往来稿', { n }) : ''} />
       <button ref={more} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><I.IconMore /></button>
       <Popover anchor={more} open={menu} onClose={() => setMenu(false)} width={300} title={tpl.name}>
         <div onClick={(e) => e.stopPropagation()}>
@@ -174,28 +184,16 @@ export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, 
 }) {
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
-  const has = !!(prog && prog.total);
-  const done = has && prog!.decided >= prog!.total;
   const pn = thread ? { common: thread.name, a: thread.a, b: thread.b } : pasted === 2 ? { common: t('粘贴的文字'), a: t('原始'), b: t('修改后') } : pairName(a.name, b.name);
   return (
-    <div className={`lib-row recent-row${saving ? ' saving' : ''}`} aria-busy={saving || undefined}>
+    <div className={`lib-row rec-row recent-row${saving ? ' saving' : ''}`} aria-busy={saving || undefined}>
       <button type="button" className="row-open" disabled={saving} title={`${a.name}\n→ ${b.name}`} aria-label={t('打开比较：{a} → {b}', { a: a.name, b: b.name })} onClick={onOpen} />
       <TypeTag type={b.ext} />
-      <div className="rr-main">
-        {pn ? <div className="rr-name"><MidName name={pn.common} title={false} /></div>
-          : <div className="rr-name pair"><MidName name={a.name} title={false} /><span className="rr-arr" aria-label={t('到')}>→</span><MidName name={b.name} title={false} /></div>}
-        <div className="rr-meta">
-          {pn && <><span className="rr-diff"><b>{pn.a}</b><span className="rr-arr" aria-label={t('到')}>→</span><b>{pn.b}</b></span><span className="dot" aria-hidden="true">·</span></>}
-          <span className="rr-time">{time}</span>
-          {pasted === 1 && <><span className="dot" aria-hidden="true">·</span><span className="rr-paste">{t('一边是粘贴的文字')}</span></>}
-        </div>
-      </div>
-      <span className={`rr-st${saving ? ' busy' : done ? ' done' : has ? ' part' : ''}`} role={saving ? 'status' : undefined}>
-        {saving ? <><span className="spin-dot" aria-hidden="true" />{t('正在存为往来稿…')}</>
-          : done ? <><I.IconOk />{t('已审完')}</>
-          : has ? <><span className="rr-bar" aria-hidden="true"><i style={{ width: `${Math.round((prog!.decided / prog!.total) * 100)}%` }} /></span>{t('{d} / {n}', { d: prog!.decided, n: prog!.total })}</>
-          : t('未开始')}
-      </span>
+      {pn ? <span className="rc-name rr-name"><MidName name={pn.common} title={false} /></span>
+        : <span className="rc-name rr-name pair"><MidName name={a.name} title={false} /><span className="rr-arr" aria-label={t('到')}>→</span><MidName name={b.name} title={false} /></span>}
+      <span className="rc-ver rr-diff">{pn && <><b>{pn.a}</b><span className="rr-arr" aria-label={t('到')}>→</span><b>{pn.b}</b></>}{pasted === 1 && <span className="rr-paste">{pn ? ' · ' : ''}{t('一边是粘贴的文字')}</span>}</span>
+      <span className="rc-time rr-time">{time}</span>
+      <RowStatus prog={prog} saving={saving} />
       <button ref={more} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} disabled={saving} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><I.IconMore /></button>
       <Popover anchor={more} open={menu} onClose={() => setMenu(false)} width={260} className="pop-menu" label={t('更多')}>
         {onSave && <MenuItem icon={<I.IconPlusDoc />} onClick={() => { setMenu(false); onSave(); }}>{t('存为往来稿')}</MenuItem>}

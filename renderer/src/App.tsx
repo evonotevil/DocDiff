@@ -50,7 +50,7 @@ import { DemoDialog, type DemoKind } from './components/Demo';
 import { TutorialDialog } from './components/Tutorial';
 import { DropZone, FilePill, MODES, sideLabel, docStat, ModeItem, ReviewBar, UndoToastView, DoneStats, VERDICT_FB, VERDICT_SHORT, type Side } from './components/Shell';
 import { KeysModal } from './components/SettingsModal';
-import { TemplatesCard, TemplateCompareDialog, MatchNotice, RecentRow, EmptyCard, HowTo } from './components/Library';
+import { TemplatesList, TemplateCompareDialog, MatchNotice, RecentRow, EmptyCard, HowTo, NoMatch } from './components/Library';
 import { ThreadsList, VersionChip, AddVersionDialog, HintLine, ClauseHistory } from './components/Thread';
 import { hintsFor, clauseHistory } from './lib/hints';
 import { chime, warmChimes } from './lib/chime';
@@ -457,8 +457,13 @@ export default function App() {
   const openTutorial = () => { closeTutAsk(); setKeysOpen(false); setDemo(null); setTutorial(true); };
   // 1.9.3（F12）：快捷键速查
   const [keysOpen, setKeysOpen] = useState(false);
-  const [homeTab, setHomeTab] = useState<'recent' | 'threads'>(() => { try { return localStorage.getItem('docdiff.homeTab') === 'threads' ? 'threads' : 'recent'; } catch { return 'recent'; } });
-  const pickHomeTab = (k: 'recent' | 'threads') => { setHomeTab(k); try { localStorage.setItem('docdiff.homeTab', k); } catch {} };
+  type HomeTab = 'recent' | 'threads' | 'tpl';
+  const [homeTab, setHomeTab] = useState<HomeTab>(() => { try { const v = localStorage.getItem('docdiff.homeTab'); return v === 'threads' || v === 'tpl' ? v : 'recent'; } catch { return 'recent'; } });
+  const pickHomeTab = (k: HomeTab) => { setHomeTab(k); setHomeQ(''); try { localStorage.setItem('docdiff.homeTab', k); } catch {} };
+  // 2.0.5：记录卡顶部的搜索（按当前页签过滤）和「…」菜单
+  const [homeQ, setHomeQ] = useState('');
+  const [recMenu, setRecMenu] = useState(false);
+  const recMoreRef = useRef<HTMLButtonElement>(null);
   const [showArch, setShowArch] = useState(false);
   const saveRecentAsThread = async (r: any, opt?: { name: string; oursA: boolean }) => {
     if (savingRecent) return;
@@ -1705,68 +1710,90 @@ export default function App() {
         </Popover>
         <main className="home-scroll">
           <div className="home-inner">
-            {/* 1.9.3（F9b / F11）：第一次用和用过之后同一套三块：新比较在上，下面两张卡片撑满到底栏，内容多了在卡片里滚动 */}
+            {/* 2.0.5：两张卡片——上面「新比较」，下面「记录」（最近比较 / 往来稿 / 模板三个页签 + 搜索），记录卡撑到窗口底部，内容多了在卡片里滚动 */}
               <>
-                {/* 2.0.4：对对趴在新比较卡片上沿正中探头，和 ⇄、「开始比较」在同一条中线上；气泡在右边 */}
-                <div className="new-wrap">
-                <HomePeek perch ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)} />
                 <section className="mod-card mod-new" aria-labelledby="mod-new-h">
-                  <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1 id="mod-new-h">{t('新比较')}</h1><span className="grow" />{!A && !B && <button className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>}</div>
+                  <div className="mod-h">
+                    <span className="mod-illo"><I.IlloNew /></span><h1 id="mod-new-h">{t('新比较')}</h1>
+                    <span className="mod-sub fmt">{t('支持 Word（.docx）、PDF、TXT')}</span>
+                    <span className="grow" />
+                    {/* 2.0.5：对对站在示例按钮左边，气泡朝左说下一步 */}
+                    <HomePeek inline mini ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)}
+                      hint={busy[0] || busy[1] ? t('正在读取文档…') : canCompare ? t('齐了！按 Enter 开始') : A || B ? t('还差一份{s}', { s: sideLabel(A ? 1 : 0) }) : t('可以一次拖入两份文件')} />
+                    {!A && !B ? <button type="button" className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>
+                      : A && B ? <button type="button" className="btn sm" onClick={() => setDocs([null, null])}>{t('清空重选')}</button>
+                      : <button type="button" className="btn sm" onClick={() => open(A ? 1 : 0)}>{t('补上{s}', { s: sideLabel(A ? 1 : 0) })}</button>}
+                  </div>
                   <div className="mod-b">{dropsEl}{matchNotices}
-                    {/* 2.0.4：「开始比较」从页面最底部的固定栏移进新比较卡片，对对站在按钮左边 */}
                     <div className="new-cta">
-                      <button className="btn primary big" disabled={!canCompare} onClick={startCompare}>{t('开始比较')}</button>
-                      <span className="hint">{canCompare ? <>{t('齐了！也可以直接按')} <Kbd>Enter</Kbd></> : busy[0] || busy[1] ? t('正在读取文档…') : t('还差 {n} 个文档', { n: missing })}</span>
+                      <button className="btn primary big" disabled={!canCompare} onClick={startCompare} aria-describedby="new-cta-hint">{t('开始比较')}</button>
+                      <span id="new-cta-hint" className="sr-only">{canCompare ? t('齐了！也可以直接按 Enter') : busy[0] || busy[1] ? t('正在读取文档…') : t('还差 {n} 个文档', { n: missing })}</span>
                     </div>
                   </div>
                 </section>
-                </div>
-                {!veteran && !tutAsked && !A && !B && (
-                  <div className="tut-invite" role="note">
-                    <Mascot size={52} />
-                    <div className="tx"><b>{t('第一次用 DocDiff？')}</b><span>{t('花 1 分钟看看怎么比较、审阅和交付。')}</span></div>
-                    <div className="acts"><button type="button" className="btn sm primary" onClick={openTutorial}>{t('看新手教程')}</button><button type="button" className="btn sm plain" onClick={closeTutAsk}>{t('不用了')}</button></div>
-                  </div>
-                )}
-                <div className="lib-cols">
-                  <section className="mod-card mod-lib" aria-label={t('最近比较和往来稿')}>
-                    <div className="mod-h">
-                      <span className="mod-illo"><I.IlloLib /></span>
-                      <div className="mod-tabs" role="tablist" aria-label={t('最近比较和往来稿')}>
-                        {([['recent', t('最近比较'), recent.length], ['threads', t('往来稿'), actThreads.length]] as const).map(([k, l, n]) => (
-                          <button key={k} type="button" role="tab" id={'tab-' + k} aria-selected={homeTab === k} aria-controls="mod-lib-panel" className={homeTab === k ? 'on' : ''} onClick={() => pickHomeTab(k)}>
-                            {l}{n > 0 && <span className="cnt">{n}</span>}
-                          </button>
-                        ))}
+                {(() => {
+                  const q = homeQ.trim().toLowerCase();
+                  const recentShown = recent.map((r, i) => ({ r, i })).filter(({ r }) => !q || [r.a.name, r.b.name, recentThread(r)?.name || ''].some((x) => x.toLowerCase().includes(q)));
+                  const tpls = live(lib.templates);
+                  const tabs = [['recent', t('最近比较'), recent.length], ['threads', t('往来稿'), actThreads.length], ['tpl', t('模板'), tpls.length]] as const;
+                  const ph = homeTab === 'recent' ? t('搜索记录') : homeTab === 'threads' ? t('搜索往来稿') : t('搜索模板');
+                  const canSearch = homeTab === 'recent' ? recent.length > 0 : homeTab === 'threads' ? actThreads.length + archThreads.length > 0 : tpls.length > 0;
+                  const illo = homeTab === 'tpl' ? <I.IlloTpl /> : homeTab === 'threads' ? <I.IlloLib /> : <I.IlloLib />;
+                  return (
+                    <section className="mod-card mod-lib rec-card" aria-label={t('最近比较、往来稿和模板')}>
+                      <div className="mod-h rec-h">
+                        <span className="mod-illo">{illo}</span>
+                        <div className="mod-tabs" role="tablist" aria-label={t('最近比较、往来稿和模板')}>
+                          {tabs.map(([k, l, n]) => (
+                            <button key={k} type="button" role="tab" id={'tab-' + k} aria-selected={homeTab === k} aria-controls="mod-lib-panel" className={homeTab === k ? 'on' : ''} onClick={() => pickHomeTab(k)}>
+                              {l}{n > 0 && <span className="cnt">{n}</span>}
+                            </button>
+                          ))}
+                        </div>
+                        <span className="grow" />
+                        {canSearch && (
+                          <label className="rec-search">
+                            <I.IconSearch />
+                            <input className="tin s" type="search" value={homeQ} placeholder={ph} aria-label={ph} onChange={(e) => setHomeQ(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === 'Escape' && homeQ) { e.stopPropagation(); setHomeQ(''); } }} />
+                          </label>
+                        )}
+                        {homeTab === 'tpl' && <button type="button" className="btn sm" onClick={newTemplate} disabled={libBusy}><I.IconPlusDoc />{t('新建模板')}</button>}
+                        {((homeTab === 'recent' && recent.length > 0) || (homeTab === 'threads' && archThreads.length > 0)) && <>
+                          <button ref={recMoreRef} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} aria-haspopup="menu" aria-expanded={recMenu} onClick={() => setRecMenu((o) => !o)}><I.IconMore /></button>
+                          <Popover anchor={recMoreRef} open={recMenu} onClose={() => setRecMenu(false)} width={220} className="pop-menu" label={t('更多')} align="end">
+                            {homeTab === 'recent'
+                              ? <MenuItem icon={<I.IconX />} onClick={async () => { setRecMenu(false); await api.recentClear?.(); setRecent([]); }}>{t('清空最近比较')}</MenuItem>
+                              : <MenuItem icon={<I.IconCheck />} onClick={() => { setRecMenu(false); setShowArch(!showArch); }}>{showArch ? t('返回进行中的往来稿') : t('已归档 {n}', { n: archThreads.length })}</MenuItem>}
+                          </Popover>
+                        </>}
                       </div>
-                      <span className="grow" />
-                      {homeTab === 'recent' && recent.length > 0 && <button type="button" className="btn sm plain" onClick={async () => { await api.recentClear?.(); setRecent([]); }}>{t('清空')}</button>}
-                      {homeTab === 'threads' && archThreads.length > 0 && <button type="button" className="btn sm plain" onClick={() => setShowArch(!showArch)}>{showArch ? t('返回') : t('已归档 {n}', { n: archThreads.length })}</button>}
-                    </div>
-                    <div className="mod-b" role="tabpanel" id="mod-lib-panel" aria-labelledby={'tab-' + homeTab}>
-                      {homeTab === 'recent' ? (
-                        recent.length === 0
-                          ? <EmptyCard row illo={<I.IlloNew size={52} />} title={t('比较过的文件会出现在这里')} desc={t('比较完可以存成往来稿，对方再发来新版本时接着比。')} />
-                          : <div className="lib-rows">
-                              {recent.map((r, i) => (
-                                <RecentRow key={i} a={r.a} b={r.b} time={timeAgo(r.time)} prog={r.a.sha && r.b.sha ? reviewProgress(pairKey(r.a.sha, r.b.sha)) : null} thread={recentThread(r)}
-                                  saving={savingRecent === r.a.path + '\n' + r.b.path}
-                                  pasted={r.a.pasted && r.b.pasted ? 2 : r.a.pasted || r.b.pasted ? 1 : 0} onOpen={() => openRecent(r)} onSave={r.a.pasted || r.b.pasted ? undefined : () => saveRecentAsThread(r)} onRemove={() => api.recentRemove(i).then(setRecent)} />
-                              ))}
-                            </div>
-                      ) : (
-                        <ThreadsList threads={showArch ? archThreads : actThreads} archived={showArch} onOpen={(th) => openThread(th)} onRename={(th, name) => updThread(th.id, (x) => ({ ...x, name, updated: Date.now() }))}
-                          onArchive={(th, on) => updThread(th.id, (x) => ({ ...x, archived: on ? Date.now() : undefined }))} onDelete={deleteThread} onDemo={() => setDemo('lib')} />
-                      )}
-                      {/* 2.0 A3：列表少于 3 条时补一行提示，不留大片空白 */}
-                      {homeTab === 'recent' && recent.length > 0 && recent.length < 3 && <p className="lib-hint">{t('对方再发来新版本，拖进来就能接着比。')}</p>}
-                    </div>
-                    {/* 2.0 A1：两张卡片同结构，左卡也有底栏 */}
-                    <div className="lib-foot">{t('往来稿：对方发来新版本时接着比')}<span className="grow" /><HowTo onClick={() => setDemo('lib')} label={t('看看往来稿怎么用（30 秒）')} /></div>
-                  </section>
-                  <TemplatesCard lib={lib} threadCount={(tid) => live(lib.threads).filter((x) => x.tpl?.tid === tid).length} busy={libBusy} onUse={(tp) => setTplDlg(tp.id)} onNew={newTemplate} onAddVersion={addTplVersion}
-                    onRename={renameTpl} onDelete={deleteTpl} onDeleteVersion={deleteTplVersion} onDemo={() => setDemo('tpl')} />
-                </div>
+                      <div className="mod-b" role="tabpanel" id="mod-lib-panel" aria-labelledby={'tab-' + homeTab}>
+                        {homeTab === 'recent' ? (
+                          recent.length === 0
+                            ? <EmptyCard row illo={<I.IlloNew size={52} />} title={t('比较过的文件会出现在这里')} desc={t('第一次用？先花 1 分钟看看怎么比较、审阅和交付。')} demo={openTutorial} demoLabel={t('看新手教程（1 分钟）')} />
+                            : recentShown.length === 0 ? <NoMatch q={homeQ} />
+                            : <div className="lib-rows">
+                                {recentShown.map(({ r, i }) => (
+                                  <RecentRow key={i} a={r.a} b={r.b} time={timeAgo(r.time)} prog={r.a.sha && r.b.sha ? reviewProgress(pairKey(r.a.sha, r.b.sha)) : null} thread={recentThread(r)}
+                                    saving={savingRecent === r.a.path + '\n' + r.b.path}
+                                    pasted={r.a.pasted && r.b.pasted ? 2 : r.a.pasted || r.b.pasted ? 1 : 0} onOpen={() => openRecent(r)} onSave={r.a.pasted || r.b.pasted ? undefined : () => saveRecentAsThread(r)} onRemove={() => api.recentRemove(i).then(setRecent)} />
+                                ))}
+                              </div>
+                        ) : homeTab === 'threads' ? (
+                          <ThreadsList threads={showArch ? archThreads : actThreads} archived={showArch} query={homeQ} onOpen={(th) => openThread(th)} onRename={(th, name) => updThread(th.id, (x) => ({ ...x, name, updated: Date.now() }))}
+                            onArchive={(th, on) => updThread(th.id, (x) => ({ ...x, archived: on ? Date.now() : undefined }))} onDelete={deleteThread} onDemo={() => setDemo('lib')} />
+                        ) : (
+                          <TemplatesList lib={lib} query={homeQ} threadCount={(tid) => live(lib.threads).filter((x) => x.tpl?.tid === tid).length} onUse={(tp) => setTplDlg(tp.id)} onAddVersion={addTplVersion}
+                            onRename={renameTpl} onDelete={deleteTpl} onDeleteVersion={deleteTplVersion} />
+                        )}
+                      </div>
+                      {/* 往来稿、模板页签底部一行说明 + 「看看怎么用」；最近比较不加，把高度留给记录 */}
+                      {homeTab === 'threads' && <div className="lib-foot">{showArch ? t('已归档的往来稿') : t('往来稿：对方发来新版本时接着比')}<span className="grow" /><HowTo onClick={() => setDemo('lib')} label={t('看看往来稿怎么用（30 秒）')} /></div>}
+                      {homeTab === 'tpl' && <div className="lib-foot">{t('模板只存你自己的标准稿')}<Info label={t('模板')}>{t('存的是拷贝；原文件挪走、改名都不影响。对方改稿来了，DocDiff 会自动找出对方是在哪一版上改的。')}</Info><span className="grow" /><HowTo onClick={() => setDemo('tpl')} label={t('看看模板怎么用（30 秒）')} /></div>}
+                    </section>
+                  );
+                })()}
               </>
           </div>
         </main>

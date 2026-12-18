@@ -60,9 +60,13 @@ export function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, 
             <div className="dz-name"><div className="name" title={doc.file.name}>{doc.file.name}</div><div className="sub">{docStat(doc)} · {t('{n} 段', { n: paras })}</div></div>
           </div>
         </> : <>
+          {/* 2.0.5：横排——左边插图，右边标题和两个小按钮；支持的格式写在卡片标题行 */}
+          <div className="dz-empty">
+          {side ? <I.IlloDropB size={64} /> : <I.IlloDropA size={64} />}
+          <div className="dz-tx">
           <div className="title">{t('拖入{s}', { s: sideLabel(side) })}</div>
-          <div className="hint">{t('支持 Word（.docx）、PDF、TXT')}</div>
           <div className="acts"><button className="btn sm blue" onClick={onOpen} title={`${t('选择文件')} · ${kbd(side ? 'mod+shift+O' : 'mod+O')}`}><I.IconUpload />{t('选择文件')}</button><button className="btn sm" onClick={onPaste}><I.IconPaste />{t('粘贴文字')}</button></div>
+          </div></div>
         </>}
       {notes}
     </div>

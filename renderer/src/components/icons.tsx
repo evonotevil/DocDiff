@@ -138,6 +138,35 @@ export const IlloTpl = (p: IlloP) => (
     <rect x="15" y="18" width="12" height="5" rx="2" fill="var(--fox)" />
   </Illo>
 );
+// ---------- 2.0.5：首页放置区插图（文档 + 加号 / 文档 + 笔），72 网格 ----------
+const DropIllo = ({ size = 64, children }: IlloP & { children: React.ReactNode }) => (
+  <svg width={size} height={size} viewBox="0 0 72 72" fill="none" aria-hidden className="illo drop-illo">{children}</svg>
+);
+const dPaper = { fill: 'var(--surface)', stroke: 'var(--swan)', strokeWidth: 3, strokeLinejoin: 'round' as const };
+const dLine = { stroke: 'var(--swan)', strokeWidth: 4, strokeLinecap: 'round' as const };
+/** 原始文档：文档 + 绿色加号 */
+export const IlloDropA = (p: IlloP) => (
+  <DropIllo {...p}>
+    <path d="M19 7h22l14 14v36a6 6 0 0 1-6 6H19a6 6 0 0 1-6-6V13a6 6 0 0 1 6-6z" {...dPaper} />
+    <path d="M41 8v8a6 6 0 0 0 6 6h7" {...dPaper} strokeLinecap="round" />
+    <path d="M23 30h21M23 39h18M23 48h10" {...dLine} />
+    <circle cx="51" cy="52" r="16" fill="var(--feather-lip)" />
+    <circle cx="51" cy="49" r="16" fill="var(--feather)" />
+    <path d="M44 49h14M51 42v14" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+  </DropIllo>
+);
+/** 修改后文档：文档 + 蓝色笔 */
+export const IlloDropB = (p: IlloP) => (
+  <DropIllo {...p}>
+    <path d="M19 8h21l14 14v36c0 4-2 6-6 6H19c-4 0-6-2-6-6V14c0-4 2-6 6-6z" {...dPaper} />
+    <path d="M40 9v9c0 2.7 1.3 4 4 4h9" {...dPaper} strokeLinecap="round" />
+    <path d="M23 30h20M23 40h20M23 50h12" {...dLine} />
+    <path d="M36 51l19-19c2-2 4-2 6 0l3 3c2 2 2 4 0 6L45 60l-12 3 3-12z" fill="var(--macaw)" stroke="var(--macaw-lip)" strokeWidth="3" strokeLinejoin="round" />
+    <path d="M36 51l9 9-12 3 3-12z" fill="var(--surface)" stroke="var(--macaw-lip)" strokeWidth="3" strokeLinejoin="round" />
+    <path d="M34.5 57l4.5 4.5-6 1.5 1.5-6z" fill="var(--macaw-lip)" />
+    <path d="M45 55l16-16" stroke="var(--macaw-lip)" strokeWidth="3" strokeLinecap="round" />
+  </DropIllo>
+);
 /** 演示入口的小播放图标 */
 export const IconPlay = () => <S d={<><circle cx="8" cy="8" r="6.2" /><path d="M6.6 5.6v4.8L10.4 8z" fill="currentColor" stroke="none" /></>} />;
 export const IconPause = () => <S d={<><path d="M5.5 3.5v9M10.5 3.5v9" strokeWidth={2.4} /></>} />;

@@ -21,10 +21,14 @@ type PeekProps = { ready: boolean; error: boolean; justDone: boolean; narrow: bo
   inline?: boolean;
   /** 2.0.4：站在两份文件中间时不冒气泡（会盖住文件卡），只换表情和动作 */
   noBubble?: boolean;
+  /** 2.0.5：站在新比较标题行右边（示例按钮旁）时常驻的一句提示；有临时台词时先说台词 */
+  hint?: string;
+  /** 2.0.5：36px 的小号 */
+  mini?: boolean;
   /** 2.0.4：趴在新比较卡片上沿探头（下半身在卡片后面） */
   perch?: boolean };
 export function HomePeek(p: PeekProps) { return useMascotOn() ? <HomePeekInner {...p} /> : null; }
-function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble, perch }: PeekProps) {
+function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble, perch, hint, mini }: PeekProps) {
   const on = true;
   const n = useRef(0);
   const shot = (s: Omit<Shot, 'n'>) => setShot({ ...s, n: ++n.current });
@@ -42,8 +46,9 @@ function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble
     const enter = (e: DragEvent) => { if (!e.dataTransfer?.types.includes('Files')) return; depth++; setDrag(true); };
     const leave = () => { depth = Math.max(0, depth - 1); if (!depth) setDrag(false); };
     const drop = () => { depth = 0; setDrag(false); };
-    window.addEventListener('dragenter', enter); window.addEventListener('dragleave', leave); window.addEventListener('drop', drop);
-    return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop); };
+    // 2.0.5：捕获阶段监听——放置区会 stopPropagation，冒泡到 window 时已经收不到 drop，对对会一直说「放这儿！」
+    window.addEventListener('dragenter', enter, true); window.addEventListener('dragleave', leave, true); window.addEventListener('drop', drop, true);
+    return () => { window.removeEventListener('dragenter', enter, true); window.removeEventListener('dragleave', leave, true); window.removeEventListener('drop', drop, true); };
   }, []);
   const first = useRef(true);
   useEffect(() => { if (first.current) return; if (ready) shot({ act: 'jump', mood: 'cheer', line: t('齐了！按 Enter 开始') }); }, [ready]);
@@ -95,15 +100,15 @@ function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble
 
   if (!on) return null;
   const cur: Shot = doze ? { act: 'doze', n: -1 } : drag ? { pose: { arms: 'point', look: -3 }, line: t('放这儿！'), n: -2 } : s;
-  const text = doze ? null : drag ? t('放这儿！') : bubble ? bubble.slice(bubble.indexOf('|') + 1) : null;
+  const text = doze ? null : drag ? t('放这儿！') : bubble ? bubble.slice(bubble.indexOf('|') + 1) : hint || null;
   return (
-    <div className={`home-peek${perch ? ' perch' : inline ? ' inline' : narrow ? ' narrow' : ''}`}>
+    <div className={`home-peek${perch ? ' perch' : inline ? ' inline' : narrow ? ' narrow' : ''}${mini ? ' mini' : ''}`}>
       <div className="peek-clip">
         <div className="peek-body" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onUp} onClick={onClick}>
-          <Mascot size={perch ? 56 : inline ? 44 : 72} act={cur.act} pose={cur.pose} mood={cur.mood} alive={!doze} replay={cur.n} />
+          <Mascot size={mini ? 36 : perch ? 56 : inline ? 44 : 72} act={cur.act} pose={cur.pose} mood={cur.mood} alive={!doze} replay={cur.n} />
         </div>
       </div>
-      {text && !noBubble && (perch || inline || !narrow) && !quiet && <Bubble key={s.n + (drag ? 'd' : '')} text={text} />}
+      {text && !noBubble && (perch || inline || !narrow) && !quiet && <Bubble key={(bubble || drag) ? s.n + (drag ? 'd' : '') : 'hint'} text={text} />}
     </div>
   );
 }

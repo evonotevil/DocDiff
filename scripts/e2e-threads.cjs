@@ -112,8 +112,10 @@ const decideOn = async (win, re, key) => { await win.evaluate((r) => [...documen
   await win.waitForTimeout(200);
   await clickText(win, '.pop .menu-item', '归档');
   await win.waitForTimeout(300);
-  ok('archive hides it and shows “已归档 1”', /已归档 1/.test(await text(win, '.mod-lib')));
-  await clickText(win, '.mod-lib .btn', '已归档');
+  // 2.0.5：「已归档」在记录卡的「…」菜单里
+  await win.click('.rec-card .rec-h [aria-haspopup="menu"]'); await win.waitForTimeout(200);
+  ok('archive hides it and shows “已归档 1”', /已归档 1/.test(await text(win, '.pop')) && !(await win.$('.mod-lib .lib-row')));
+  await clickText(win, '.pop .menu-item', '已归档'); await win.waitForTimeout(200);
   await win.evaluate(() => document.querySelector('.mod-lib .lib-row .btn.icon').click());
   await win.waitForTimeout(200);
   await clickText(win, '.pop .menu-item', '删除往来稿');

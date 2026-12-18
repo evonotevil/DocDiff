@@ -2152,3 +2152,80 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 .home-peek.perch .peek-body { position: static; transform: none; }
 .home-peek.perch .m-bubble { left: 64px; right: auto; bottom: 24px; white-space: nowrap; z-index: 2; }
 .demo-scene .tut-home .home-main { overflow: visible; }
+
+/* =========================================================
+   2.0.5 首页：两张卡片（新比较 / 记录），记录卡三个页签 + 搜索，
+   记录行按列对齐；放置区 152 横排带插图；圆形交换；对对在示例按钮旁
+   ========================================================= */
+.home.fit .home-inner { gap: var(--space-3); padding-bottom: var(--space-4); }
+.home.peek .home-inner { padding-bottom: var(--space-4); }
+.mod-new .mod-h { min-height: var(--control-l); padding-top: var(--space-2); }
+.mod-new .mod-h .fmt { margin-left: var(--space-1); color: var(--text-3); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mod-new .mod-b { gap: 0; }
+@media (max-width: 860px) { .mod-new .mod-h .fmt { display: none; } }
+/* 对对（36）在示例按钮左边，气泡朝左 */
+.home-peek.inline.mini { width: 36px; height: 36px; margin-right: var(--space-1); } /* token-exempt: 对对 36 */
+.home-peek.inline.mini .m-bubble { bottom: 2px; font-size: var(--fs-12); }
+/* 放置区 152 高；空的时候横排：插图在左，标题和两个按钮在右 */
+.drops.tall { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); }
+.drop.tall { min-height: 152px; height: 152px; }
+.drop.tall .dz-empty { display: flex; align-items: center; justify-content: center; gap: var(--space-4); min-width: 0; max-width: 100%; }
+.drop.tall .dz-empty > svg { flex: none; }
+.drop.tall .dz-tx { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); min-width: 0; text-align: left; }
+.drop.tall .dz-tx .acts { margin: 0; padding: 0; border-top: 0; justify-content: flex-start; flex-wrap: nowrap; } /* 教程场景在弹窗里，不要吃到 .modal .acts */
+.drop.tall .dz-name { flex: 1 1 auto; }
+.drop.tall .dz-tx .title { white-space: nowrap; }
+.drop.tall.filled { padding-bottom: var(--space-3); }
+@media (max-width: 999px) { .drop.tall .dz-empty > svg { width: 52px; height: 52px; } .drop.tall .dz-empty { gap: var(--space-3); } }
+@media (max-width: 899px) { .drop.tall .dz-empty > svg { display: none; } }
+/* 交换：40 的白底圆形按钮，压在两块放置区的中缝上 */
+.drops.tall .vs { position: relative; z-index: 1; }
+.drops.tall .vs-ic { width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 50%; background: var(--surface); border: 2px solid var(--swan); border-bottom-width: 4px; color: var(--text-2); box-shadow: none; }
+.drops.tall .vs-ic:hover { background: var(--side); color: var(--title); }
+.drops.tall .vs-ic:active { border-bottom-width: 2px; transform: translateY(2px); }
+/* 开始比较：上下各留 16 */
+.new-cta { padding: var(--space-4) 0 var(--space-1); gap: 0; }
+/* 记录卡：撑到窗口底部，内容多了在卡片里滚动 */
+.home.fit .rec-card { flex: 1 1 0; min-height: 220px; }
+@media (max-height: 639px) { .home.fit .rec-card { flex: none; height: 280px; } .home.fit .home-inner { flex: 1 0 auto; } }
+.rec-card .rec-h { gap: var(--space-3); padding: 0 var(--space-3) 0 var(--space-4); }
+.rec-card .mod-tabs { margin-left: var(--space-1); }
+.rec-search { position: relative; display: flex; align-items: center; flex: 0 1 212px; min-width: 120px; }
+.rec-search > svg { position: absolute; left: var(--space-2); width: 16px; height: 16px; color: var(--text-3); pointer-events: none; }
+.rec-search .tin { width: 100%; padding-left: calc(var(--space-2) + 22px); } /* token-exempt: 放大镜图标宽度 */
+.rec-search .tin::-webkit-search-cancel-button { cursor: pointer; }
+.rec-card .mod-b { padding: var(--space-1) var(--space-2); }
+.lib-nomatch { margin: 0; padding: var(--space-6) var(--space-4); text-align: center; color: var(--text-3); font-size: var(--fs-13); font-weight: 700; }
+/* 记录行：类型 · 名称 · 版本 · 时间 · 状态 · 更多 */
+.lib-row.rec-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, 190px) 132px 128px 30px; column-gap: var(--space-3); align-items: center; min-height: 56px; padding: 0 var(--space-1) 0 var(--space-3); } /* token-exempt: 列宽 */
+.rec-row .rc-name { min-width: 0; font-size: var(--fs-15); font-weight: 800; color: var(--eel); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-row .rc-name.pair { display: flex; align-items: center; gap: var(--space-1-5); }
+.rec-row .rc-name .mid-name { min-width: 0; }
+.rec-row .rc-ver, .rec-row .rc-time { min-width: 0; font-size: var(--fs-13); font-weight: 700; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rec-row .rc-ver b { font-weight: 800; color: var(--text-2); }
+.rec-row .rc-ver .rr-arr { margin: 0 var(--space-1-5); color: var(--text-3); }
+.rec-row .rc-ver .rr-paste { color: var(--text-3); }
+.rec-row .rc-st { width: auto; display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-1-5); font-size: var(--fs-13); font-weight: 700; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec-row .rc-st.part { font-weight: 800; }
+.rec-row .rc-st.done { color: var(--feather-ink); font-weight: 800; }
+.rec-row .rc-st.done svg { width: 16px; height: 16px; }
+.rec-row .rr-bar { flex: none; width: 40px; height: 8px; border-radius: var(--radius-pill); background: var(--swan); overflow: hidden; }
+.rec-row .rr-bar i { display: block; height: 100%; background: var(--feather); border-radius: inherit; }
+.rec-row > .btn, .rec-row > .rc-name.lib-edit { position: relative; z-index: 1; }
+.rec-row .rc-name.lib-edit { height: var(--control-s); }
+/* 窄窗口：版本和时间收到名称下面一行 */
+@media (max-width: 999px) {
+  .lib-row.rec-row { grid-template-columns: 48px auto minmax(0, 1fr) 112px 30px; grid-template-areas: 'tag name name st more' 'tag ver time st more'; row-gap: 2px; min-height: 56px; padding-top: var(--space-2); padding-bottom: var(--space-2); } /* token-exempt: 列宽 */
+  .rec-row > .badge { grid-area: tag; }
+  .rec-row .rc-name { grid-area: name; }
+  .rec-row .rc-ver { grid-area: ver; font-size: var(--fs-12); }
+  .rec-row .rc-time { grid-area: time; font-size: var(--fs-12); }
+  .lib-row.rec-row { column-gap: var(--space-1-5); }
+  .rec-row .rc-ver:not(:empty)::after { content: '·'; margin-left: var(--space-1-5); color: var(--text-3); }
+  .rec-row .rc-ver .rr-arr { margin: 0 var(--space-1); }
+  .rec-row > .badge { margin-right: var(--space-2); }
+  .rec-row .rc-st { grid-area: st; }
+  .rec-row > .btn.icon { grid-area: more; }
+}
+
+.empty-card.row .ec-demo { align-self: flex-start; margin-top: var(--space-1); }

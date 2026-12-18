@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { t, isEn, fmtShortDate } from '../lib/i18n';
 import * as I from './icons';
-import { EmptyCard } from './Library';
+import { EmptyCard, RowStatus, NoMatch } from './Library';
 import { Popover, MenuItem } from './Popover';
 import { Modal } from './Modal';
 import { Notice } from './Panel';
@@ -21,12 +21,17 @@ const VERB: Record<Verdict, string> = { a: '接受', r: '拒绝', h: '待议' };
 const cut = (s: string, n = 24) => (s.length > n ? s.slice(0, n) + '…' : s);
 
 /** 首页「往来稿」页签里的列表（1.9.1：放进首页左卡片的页签，标题和归档切换在卡片标题条上） */
-export function ThreadsList({ threads, archived, onOpen, onRename, onArchive, onDelete, onDemo }: {
+export function ThreadsList({ threads, archived, onOpen, onRename, onArchive, onDelete, onDemo, query = '' }: {
   threads: Thread[]; archived?: boolean; onOpen: (th: Thread) => void; onRename: (th: Thread, name: string) => void;
   onArchive: (th: Thread, on: boolean) => void; onDelete: (th: Thread) => void; onDemo?: () => void;
+  /** 2.0.5：记录卡顶部的搜索词 */
+  query?: string;
 }) {
   if (threads.length === 0 && !archived) return <EmptyCard row illo={<I.IlloLib size={52} />} title={t('还没有往来稿')} desc={t('比较完点工具栏的文件片，或最近比较里的「…」，存为往来稿；对方再发来新版本时接着比。')} />;
-  return <div className="lib-rows">{threads.map((th) => <ThreadRow key={th.id} th={th} onOpen={onOpen} onRename={onRename} onArchive={onArchive} onDelete={onDelete} />)}</div>;
+  const q = query.trim().toLowerCase();
+  const shown = q ? threads.filter((th) => th.name.toLowerCase().includes(q) || th.versions.some((v) => (v.label || v.file.name).toLowerCase().includes(q))) : threads;
+  if (q && shown.length === 0) return <NoMatch q={query} />;
+  return <div className="lib-rows">{shown.map((th) => <ThreadRow key={th.id} th={th} onOpen={onOpen} onRename={onRename} onArchive={onArchive} onDelete={onDelete} />)}</div>;
 }
 
 function ThreadRow({ th, onOpen, onRename, onArchive, onDelete }: { th: Thread; onOpen: (th: Thread) => void; onRename: (th: Thread, n: string) => void; onArchive: (th: Thread, on: boolean) => void; onDelete: (th: Thread) => void }) {
@@ -37,19 +42,21 @@ function ThreadRow({ th, onOpen, onRename, onArchive, onDelete }: { th: Thread; 
   // 显示完整的版本对（上次打开的那一对，可能不相邻），进度也按这一对算（beta.5）
   const dp = defaultPair(th);
   const r = dp ? roundOf(th, dp.a.id, dp.b.id) : null;
-  const prog = r ? (r.decided >= r.total ? t('已审完') : t('待审 {n} 处', { n: r.total - r.decided })) : '';
-  const meta = [dp ? `V${dp.a.n} → V${dp.b.n}` : last ? `V${last.n}` : '', prog, last ? md(last.added) : ''].filter(Boolean).join(' · ');
+  // 2.0.5：和最近比较同一套列；状态也用进度条
+  const ver = dp ? `V${dp.a.n} → V${dp.b.n}` : last ? `V${last.n}` : '';
   return (
     // 1.8.1：行本身不是按钮，“打开”由铺满整行的透明按钮承担
-    <div className="lib-row">
+    <div className="lib-row rec-row">
       {edit === null && <button type="button" className="row-open" title={th.name} aria-label={t('打开往来稿「{n}」', { n: th.name })} onClick={() => onOpen(th)} />}
       <TypeTag type={last?.file.ext || 'docx'} />
       {edit !== null
-        ? <input className="tin s lib-edit" autoFocus value={edit} onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit(e.target.value)} aria-label={t('往来稿名称')}
+        ? <input className="tin s lib-edit rc-name" autoFocus value={edit} onClick={(e) => e.stopPropagation()} onChange={(e) => setEdit(e.target.value)} aria-label={t('往来稿名称')}
             onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && edit.trim()) { onRename(th, edit.trim()); setEdit(null); } if (e.key === 'Escape') setEdit(null); }}
             onBlur={() => { if (edit.trim() && edit.trim() !== th.name) onRename(th, edit.trim()); setEdit(null); }} />
-        : <span className="nm" title={th.name}>{th.name}</span>}
-      <span className="meta">{meta}</span>
+        : <span className="rc-name nm" title={th.name}>{th.name}</span>}
+      <span className="rc-ver">{ver}{th.versions.length > 2 ? ' · ' + t('共 {n} 版', { n: th.versions.length }) : ''}</span>
+      <span className="rc-time">{last ? md(last.added) : ''}</span>
+      <RowStatus prog={r ? { total: r.total, decided: r.decided } : null} />
       <button ref={more} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><I.IconMore /></button>
       <Popover anchor={more} open={menu} onClose={() => setMenu(false)} width={260} title={th.name}>
         <MenuItem icon={<I.IconEdit />} onClick={() => { setMenu(false); setEdit(th.name); }}>{t('重命名')}</MenuItem>
