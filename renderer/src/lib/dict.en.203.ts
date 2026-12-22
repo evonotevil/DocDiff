@@ -60,8 +60,6 @@ export const EN_203: Record<string, string> = {
   '全部在本机完成 · 不上传': 'Runs on this computer · nothing uploaded',
   '齐了！也可以直接按': 'All set! Or just press',
   // 2.0.5 首页
-  '可以一次拖入两份文件': 'You can drop both files at once',
-  '还差一份{s}': 'Still need the {s} file',
   '补上{s}': 'Add the {s} file',
   '清空重选': 'Clear both',
   '搜索记录': 'Search history',
@@ -75,4 +73,9 @@ export const EN_203: Record<string, string> = {
   '已归档的往来稿': 'Archived negotiations',
   '最近比较、往来稿和模板': 'Recent comparisons, negotiations and templates',
   '第一次用？先花 1 分钟看看怎么比较、审阅和交付。': 'New here? Take a minute to see how to compare, review and hand over.',
+  // 2.0.6
+  '支持 Word（.docx）、PDF、TXT，可以一次拖入两份': 'Word, PDF, TXT · drop both',
+  '调整新比较和记录的高度': 'Resize new comparison and history',
+  '点正文一行：两侧对齐到这一行': 'Click a line to align both sides to it',
+  '点一下': 'Click',
 };

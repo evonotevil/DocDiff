@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { t } from '../lib/i18n';
 import { kbd } from '../lib/platform';
-import { Mascot, Bubble, useFade, useMascotOn } from './Mascot';
+import { Mascot, Bubble, useFade, useLeave, useMascotOn } from './Mascot';
 import { homeLine, POKE } from '../lib/mascot/lines';
 import { markSeen, gate, careAllowed, careShown, careOffToday } from '../lib/mascot/store';
 import type { Pose } from '../lib/mascot/svg';
@@ -21,14 +21,12 @@ type PeekProps = { ready: boolean; error: boolean; justDone: boolean; narrow: bo
   inline?: boolean;
   /** 2.0.4：站在两份文件中间时不冒气泡（会盖住文件卡），只换表情和动作 */
   noBubble?: boolean;
-  /** 2.0.5：站在新比较标题行右边（示例按钮旁）时常驻的一句提示；有临时台词时先说台词 */
-  hint?: string;
   /** 2.0.5：36px 的小号 */
   mini?: boolean;
   /** 2.0.4：趴在新比较卡片上沿探头（下半身在卡片后面） */
   perch?: boolean };
 export function HomePeek(p: PeekProps) { return useMascotOn() ? <HomePeekInner {...p} /> : null; }
-function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble, perch, hint, mini }: PeekProps) {
+function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble, perch, mini }: PeekProps) {
   const on = true;
   const n = useRef(0);
   const shot = (s: Omit<Shot, 'n'>) => setShot({ ...s, n: ++n.current });
@@ -38,7 +36,8 @@ function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble
   });
   const [drag, setDrag] = useState(false);
   const [doze, setDoze] = useState(false);
-  const bubble = useFade(s.line ? `${s.n}|${s.line}` : null, 4000);
+  const [over, setOver] = useState(false);
+  const bubble = useFade(s.line ? `${s.n}|${s.line}` : null, 4000, over);
 
   // 拖文件进窗口：眼睛看过去、抬手指向放置区
   useEffect(() => {
@@ -100,15 +99,23 @@ function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble
 
   if (!on) return null;
   const cur: Shot = doze ? { act: 'doze', n: -1 } : drag ? { pose: { arms: 'point', look: -3 }, line: t('放这儿！'), n: -2 } : s;
-  const text = doze ? null : drag ? t('放这儿！') : bubble ? bubble.slice(bubble.indexOf('|') + 1) : hint || null;
+  const text = doze ? null : drag ? t('放这儿！') : bubble ? bubble.slice(bubble.indexOf('|') + 1) : null;
+  const say = !noBubble && (perch || inline || !narrow) && !quiet ? text : null;
+  return <PeekView {...{ perch, inline, narrow, mini, cur, doze, say, setOver, onDown, onUp, onClick }} sayKey={s.n + (drag ? 'd' : '')} />;
+}
+/** 探头的外观。单独一个组件，气泡离开时能把淡出放完 */
+function PeekView({ perch, inline, narrow, mini, cur, doze, say, sayKey, setOver, onDown, onUp, onClick }: any) {
+  const [shown, out] = useLeave<string>(say, 220);   // --dur-advance
+  const key = useRef(sayKey);
+  if (say) key.current = sayKey;
   return (
     <div className={`home-peek${perch ? ' perch' : inline ? ' inline' : narrow ? ' narrow' : ''}${mini ? ' mini' : ''}`}>
       <div className="peek-clip">
-        <div className="peek-body" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onUp} onClick={onClick}>
+        <div className="peek-body" onPointerDown={onDown} onPointerUp={onUp} onPointerEnter={() => setOver(true)} onPointerLeave={() => { onUp(); setOver(false); }} onClick={onClick}>
           <Mascot size={mini ? 36 : perch ? 56 : inline ? 44 : 72} act={cur.act} pose={cur.pose} mood={cur.mood} alive={!doze} replay={cur.n} />
         </div>
       </div>
-      {text && !noBubble && (perch || inline || !narrow) && !quiet && <Bubble key={(bubble || drag) ? s.n + (drag ? 'd' : '') : 'hint'} text={text} />}
+      {shown && <Bubble key={key.current} text={shown} out={out} />}
     </div>
   );
 }

@@ -47,15 +47,27 @@ export function Mascot({ mood = 'happy', size = 120, className = '', act, pose, 
 }
 
 /** 对对旁边的一句话：4 秒后淡出（规范：说明只一行） */
-export function Bubble({ text, side = 'right' }: { text: string; side?: 'right' | 'left' | 'top' }) {
-  return <span className={`m-bubble ${side}`} role="status" aria-live="polite">{text}</span>;
+export function Bubble({ text, side = 'right', out }: { text: string; side?: 'right' | 'left' | 'top'; out?: boolean }) {
+  return <span className={`m-bubble ${side}${out ? ' out' : ''}`} role="status" aria-live="polite">{text}</span>;
 }
 
-/** 一段时间后自动收起的值（气泡用） */
-export function useFade<T>(v: T | null, ms = 4000): T | null {
+/** 2.0.6：值变成 null 后再留一会儿，好把淡出放完。返回 [要显示的值, 是否正在离开] */
+export function useLeave<T>(v: T | null, ms: number): [T | null, boolean] {
+  const [last, setLast] = useState<T | null>(v);
+  useEffect(() => {
+    if (v !== null) { setLast(v); return; }
+    const x = setTimeout(() => setLast(null), ms);
+    return () => clearTimeout(x);
+  }, [v, ms]);
+  return v !== null ? [v, false] : [last, last !== null];
+}
+
+/** 一段时间后自动收起的值（气泡用）。hold：先不收（鼠标停在对对上） */
+export function useFade<T>(v: T | null, ms = 4000, hold = false): T | null {
   const [cur, setCur] = useState<T | null>(v);
   const t = useRef<any>(0);
-  useEffect(() => { setCur(v); clearTimeout(t.current); if (v !== null) t.current = setTimeout(() => setCur(null), ms); return () => clearTimeout(t.current); }, [v]);
+  useEffect(() => { setCur(v); }, [v]);
+  useEffect(() => { clearTimeout(t.current); if (v !== null && !hold) t.current = setTimeout(() => setCur(null), ms); return () => clearTimeout(t.current); }, [v, hold]);
   return cur;
 }
 

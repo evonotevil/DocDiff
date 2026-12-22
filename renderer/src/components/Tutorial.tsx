@@ -203,11 +203,11 @@ function HomeScene({ step, s, d }: { step: number; s: string; d: TutData }) {
   return (
     <div className="app home fit tut-home">
       <main className="home-main">
-        {/* 2.0.5：和首页一样——对对在示例按钮左边，气泡说下一步 */}
+        {/* 和首页一样——对对在示例按钮左边，放齐了才说话 */}
         <section className="mod-card mod-new">
-          <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1>{t('新比较')}</h1><span className="mod-sub fmt">{t('支持 Word（.docx）、PDF、TXT')}</span><span className="grow" />
+          <div className="mod-h"><span className="mod-illo"><I.IlloNew /></span><h1>{t('新比较')}</h1><span className="mod-sub fmt">{t('支持 Word（.docx）、PDF、TXT，可以一次拖入两份')}</span><span className="grow" />
             <div className="home-peek inline mini"><div className="peek-clip"><div className="peek-body"><Mascot size={36} mood={a && b ? 'cheer' : undefined} /></div></div>
-              <Bubble text={a && b ? t('齐了！按 Enter 开始') : a ? t('还差一份{s}', { s: t('修改后文档') }) : t('可以一次拖入两份文件')} /></div>
+              {a && b && <Bubble text={t('齐了！按 Enter 开始')} />}</div>
             <button className="btn sm">{a && b ? t('清空重选') : a ? t('补上{s}', { s: t('修改后文档') }) : t('用示例合同试一下')}</button></div>
           <div className="mod-b">
             <div className="drops tall">

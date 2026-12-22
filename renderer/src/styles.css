@@ -956,7 +956,7 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 .line-frame.twin { border-style: dashed; background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .line-frame.pinned { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 9%, transparent); border-width: 2.5px; }
 .line-frame.pinned.lone { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, transparent); }
-.align-spacer { background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--accent) 15%, transparent) 7px 9px); border-radius: var(--radius-xs); margin: 2px -6px; transition: height var(--dur-hover) ease; }
+.align-spacer { background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--accent) 15%, transparent) 7px 9px); border-radius: var(--radius-xs); margin: 0 -6px; }
 .align-chip { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-m); background: var(--surface); border: 2px solid var(--border); font-weight: 700; color: var(--title); font-size: var(--fs-13); box-shadow: var(--shadow-chip); white-space: nowrap; }
 .fold-cell { padding: 8px clamp(16px, 3.2vw, 44px) !important; }
 
@@ -2229,3 +2229,40 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 }
 
 .empty-card.row .ec-demo { align-self: flex-start; margin-top: var(--space-1); }
+
+/* =========================================================
+   2.0.6：文件名栏不露线（R6）· 首页高度可拖（R7）· 右上角（R8）· 对齐修准（R9）
+   ========================================================= */
+/* R6：纸的左右边线画在外侧 2px，文件名栏的底色跟着多盖 2px；底部横线也对到边线外沿 */
+.rich.chunked > .rich-head { box-shadow: -2px 0 0 var(--doc-bg), 2px 0 0 var(--doc-bg), -2px 2px 0 var(--swan), 2px 2px 0 var(--swan); }
+
+/* R7 */
+.drops.sized { --drop-h: 152px; --drop-k: 0; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); align-items: stretch; }
+.drops.sized .drop { height: var(--drop-h); min-height: 0; }
+.drops.sized .drop.compact:has(.dz-note) { height: auto; min-height: var(--drop-h); }
+.drops.sized.anim .drop { transition: height var(--dur-advance) var(--ease), border-color var(--dur-hover), background var(--dur-hover); overflow: hidden; }
+.drops.sized.anim .drop > * { animation: fade-in var(--dur-hover) ease-out; }
+.drops.sized .vs { position: relative; z-index: 1; align-self: center; }
+.drops.sized .vs-ic { width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 50%; background: var(--surface); border: 2px solid var(--swan); border-bottom-width: 4px; color: var(--text-2); box-shadow: none; }
+.drops.sized .vs-ic:hover { background: var(--side); color: var(--title); }
+.drops.sized .vs-ic:active { border-bottom-width: 2px; transform: translateY(2px); }
+/* 拖高时插图 64 → 104、标题 18 → 22；按钮大小不变 */
+.drops.sized .drop.tall .dz-empty > svg { width: calc(64px + 40px * var(--drop-k)); height: calc(64px + 40px * var(--drop-k)); } /* token-exempt: 随高度连续变化 */
+.drops.sized .drop.tall .dz-tx .title { font-size: calc(var(--fs-18) + 4px * var(--drop-k)); } /* token-exempt: 随高度连续变化 */
+@media (max-width: 999px) { .drops.sized .drop.tall .dz-empty > svg { width: calc(52px + 20px * var(--drop-k)); height: calc(52px + 20px * var(--drop-k)); } } /* token-exempt: 随高度连续变化 */
+.split-handle { flex: none; height: 12px; margin: calc(var(--space-3) * -1) 0; position: relative; z-index: 2; cursor: row-resize; touch-action: none; outline: none; } /* token-exempt: 正好是两卡之间的缝 */
+.split-handle i { position: absolute; left: 50%; top: 4px; width: 32px; height: 4px; border-radius: var(--radius-pill); background: var(--hare); opacity: 0; transform: translateX(-50%); transition: opacity var(--dur-hover) var(--ease), width var(--dur-hover) var(--ease), background var(--dur-press); } /* token-exempt: 把手 */
+.split-handle:hover i { opacity: 1; width: 48px; }
+.split-handle.on i, .split-handle:focus-visible i { opacity: 1; width: 64px; background: var(--macaw); }
+
+/* R8：标题行 56；气泡说完淡出 */
+.home .mod-new .mod-h, .tut-home .mod-new .mod-h { min-height: 56px; padding-top: 0; padding-bottom: 0; } /* token-exempt: 标题行高 */
+.m-bubble.out { animation: m-bubble-out var(--dur-advance) ease-out forwards; }
+@keyframes m-bubble-out { to { opacity: 0; } }
+
+/* R9：提示条在文件名栏下面，进出都有过渡 */
+.align-chip { top: 61px; animation: chip-in var(--dur-pop) var(--ease); }
+.align-chip.out { animation: chip-out var(--dur-hover) ease-out forwards; pointer-events: none; }
+@keyframes chip-in { from { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(.96); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes chip-out { to { opacity: 0; } }
+.line-frame.pinned { transition: none; animation: fade-in var(--dur-hover) ease-out; }

@@ -42,6 +42,7 @@ export function ShortcutRows() {
       [t('新建比较'), kbd('mod+N')], [t('交换左右文档'), kbd('mod+shift+S')],
       [t('开始比较'), 'Enter'], [t('切换模式'), `${kbd('mod+1')} … ${kbd('mod+6')}`],
       [t('下一处 / 上一处差异'), 'J / K'], [t('查找'), kbd('mod+F')], [t('快捷键速查'), '?'],
+      [t('点正文一行：两侧对齐到这一行'), t('点一下')], [t('撤销对齐'), 'Esc'],
       [t('收起 / 展开侧栏'), isMac ? '⌃⌘S' : 'Ctrl+Alt+S'], [t('收起 / 展开检查器'), isMac ? '⌥⌘I' : 'Ctrl+Alt+I'],
     ]],
     [t('修订审阅'), [

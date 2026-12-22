@@ -28,6 +28,7 @@ import { ExportDialog, ExportKind } from './components/ExportDialog';
 import { SettingsModal, SettingsValues, UpdInfo, APP_VERSION, type Tab as SettingsTab } from './components/SettingsModal';
 import { Modal } from './components/Modal';
 import { Mascot, Confetti, MascotOn, Bubble, useFade } from './components/Mascot';
+import { SplitHandle, useHomeSplit } from './components/SplitHandle';
 import { HomePeek, ReviewPeek, useReviewPeek, WaitMascot, useCare } from './components/MascotScenes';
 import { markSeen, countCompare, gate as mascotGate } from './lib/mascot/store';
 import { Wordmark, LogoMark } from './components/Logo';
@@ -286,6 +287,7 @@ export default function App() {
   const homeNarrow = useMedia('(max-width: 1099px)');
   // 2.0.4：窗口矮于 640 时放置区退回 88 高的横排样式
   const homeShort = useMedia('(max-height: 639px)');
+  const split = useHomeSplit();   // 2.0.6：首页两张卡片的高度
   const [navWide, setNavWide] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const toggleNav = () => (narrow ? setNavWide((v) => !v) : setPrefs((p) => ({ ...p, navOpen: !p.navOpen })));
@@ -1662,10 +1664,10 @@ export default function App() {
     const tplOpen = tplDlg ? lib.templates.find((y) => y.id === tplDlg && !y.deleted) : null;
     const actThreads = live(lib.threads).filter((x) => !x.archived), archThreads = live(lib.threads).filter((x) => x.archived);
     const dropsEl = (
-      <div className={`drops ${homeShort ? 'compact' : 'tall'}`}>
-        <DropZone side={0} compact={homeShort} tall={!homeShort} doc={A} loading={busy[0]} error={errs[0]} onOpen={() => open(0)} onFiles={(f) => onFiles(0, f)} onClear={() => setDocs((d) => [null, d[1]])} onPaste={() => setPasteSide(0)} />
+      <div className={homeShort ? 'drops compact' : `drops sized ${split.compact ? 'compact' : 'tall'}${split.anim ? ' anim' : ''}`} style={homeShort ? undefined : split.style}>
+        <DropZone side={0} compact={homeShort || split.compact} tall={!homeShort && !split.compact} doc={A} loading={busy[0]} error={errs[0]} onOpen={() => open(0)} onFiles={(f) => onFiles(0, f)} onClear={() => setDocs((d) => [null, d[1]])} onPaste={() => setPasteSide(0)} />
         <div className="vs"><button className="btn plain icon vs-ic" title={`${t('交换左右')} · ${kbd('mod+shift+S')}`} aria-label={t('交换左右')} onClick={swap}><I.IconSwap /></button></div>
-        <DropZone side={1} compact={homeShort} tall={!homeShort} doc={B} loading={busy[1]} error={errs[1]} onOpen={() => open(1)} onFiles={(f) => onFiles(1, f)} onClear={() => setDocs((d) => [d[0], null])} onPaste={() => setPasteSide(1)} />
+        <DropZone side={1} compact={homeShort || split.compact} tall={!homeShort && !split.compact} doc={B} loading={busy[1]} error={errs[1]} onOpen={() => open(1)} onFiles={(f) => onFiles(1, f)} onClear={() => setDocs((d) => [d[0], null])} onPaste={() => setPasteSide(1)} />
       </div>
     );
     const matchNotices = (
@@ -1709,17 +1711,16 @@ export default function App() {
           <MenuItem icon={<I.IconKeyboard />} onClick={() => { setHelpOpen(false); setShowSettings('keys'); }}>{t('帮助与快捷键')}</MenuItem>
         </Popover>
         <main className="home-scroll">
-          <div className="home-inner">
+          <div className="home-inner" ref={split.ref}>
             {/* 2.0.5：两张卡片——上面「新比较」，下面「记录」（最近比较 / 往来稿 / 模板三个页签 + 搜索），记录卡撑到窗口底部，内容多了在卡片里滚动 */}
               <>
                 <section className="mod-card mod-new" aria-labelledby="mod-new-h">
                   <div className="mod-h">
                     <span className="mod-illo"><I.IlloNew /></span><h1 id="mod-new-h">{t('新比较')}</h1>
-                    <span className="mod-sub fmt">{t('支持 Word（.docx）、PDF、TXT')}</span>
+                    <span className="mod-sub fmt">{t('支持 Word（.docx）、PDF、TXT，可以一次拖入两份')}</span>
                     <span className="grow" />
-                    {/* 2.0.5：对对站在示例按钮左边，气泡朝左说下一步 */}
-                    <HomePeek inline mini ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)}
-                      hint={busy[0] || busy[1] ? t('正在读取文档…') : canCompare ? t('齐了！按 Enter 开始') : A || B ? t('还差一份{s}', { s: sideLabel(A ? 1 : 0) }) : t('可以一次拖入两份文件')} />
+                    {/* 2.0.5：对对站在示例按钮左边；2.0.6：气泡只在有事时出现，不常驻 */}
+                    <HomePeek inline mini ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)} />
                     {!A && !B ? <button type="button" className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>
                       : A && B ? <button type="button" className="btn sm" onClick={() => setDocs([null, null])}>{t('清空重选')}</button>
                       : <button type="button" className="btn sm" onClick={() => open(A ? 1 : 0)}>{t('补上{s}', { s: sideLabel(A ? 1 : 0) })}</button>}
@@ -1731,6 +1732,7 @@ export default function App() {
                     </div>
                   </div>
                 </section>
+                {!homeShort && <SplitHandle h={split.h} max={split.max} setWant={split.setWant} glide={split.glide} />}
                 {(() => {
                   const q = homeQ.trim().toLowerCase();
                   const recentShown = recent.map((r, i) => ({ r, i })).filter(({ r }) => !q || [r.a.name, r.b.name, recentThread(r)?.name || ''].some((x) => x.toLowerCase().includes(q)));

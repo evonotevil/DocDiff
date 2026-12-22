@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLeave } from '../components/Mascot';
 import { FindAll } from '../components/FindBar';
 import type { DocModel } from '../lib/model';
 import type { DiffResult, Row } from '../lib/engine';
@@ -105,7 +106,8 @@ function unitsOf(it: Item, rows: Row[], A: DocModel, B: DocModel) {
 // ---------- 行框选 / 对齐 ----------
 type Side = 'a' | 'b';
 interface Box { top: number; left: number; width: number; height: number }
-interface LineHit { row: number; side: Side; span: HTMLElement; rect: DOMRect; twin?: { span: HTMLElement; rect: DOMRect } }
+/** ci：点中的是 span 里第几个字（2.0.6：没变化的整段是一个 span，要落到具体的字才知道是哪一行） */
+interface LineHit { row: number; side: Side; span: HTMLElement; ci: number; rect: DOMRect; twin?: { span: HTMLElement; rect: DOMRect } }
 interface Align { row: number; side: Side; px: number }
 
 /** span 在 y 处的那一行的矩形（一个词可能折行成多段） */
@@ -114,6 +116,34 @@ function lineRectAt(span: HTMLElement, y?: number): DOMRect | null {
   if (!rs.length) return null;
   if (y === undefined) return rs[0];
   return rs.find((r) => y >= r.top - 2 && y <= r.bottom + 2) || rs.reduce((a, b) => (Math.abs(a.top - y) < Math.abs(b.top - y) ? a : b));
+}
+
+/** span 里第 i 个字的矩形。图片等没有单一文字节点的，退回整个 span 的第一段 */
+function charRect(span: HTMLElement, i: number): DOMRect | null {
+  const n = span.firstChild;
+  if (span.childNodes.length !== 1 || n?.nodeType !== 3) return lineRectAt(span);
+  const len = (n as Text).length;
+  if (!len) return lineRectAt(span);
+  const k = Math.max(0, Math.min(i, len - 1));
+  const g = document.createRange();
+  g.setStart(n, k); g.setEnd(n, k + 1);
+  // 行尾的空格没有宽度，取最后一段
+  const rs = Array.from(g.getClientRects());
+  return rs.find((r) => r.width > 0) || rs[rs.length - 1] || lineRectAt(span);
+}
+/** (x, y) 落在 span 的第几个字；不在字上时取 y 那一行的第一个字 */
+function charAt(span: HTMLElement, x: number, y: number): number {
+  const n = span.firstChild;
+  if (span.childNodes.length !== 1 || n?.nodeType !== 3) return 0;
+  const len = (n as Text).length;
+  const cr = (document as any).caretRangeFromPoint?.(x, y) as Range | null;
+  if (cr && cr.startContainer === n) {
+    // 光标可能落在这个字的后面，也可能在上一行末尾：挑和 y 同一行的那个
+    for (const k of [cr.startOffset, cr.startOffset - 1]) { const r = k >= 0 && k < len ? charRect(span, k) : null; if (r && y >= r.top - 2 && y <= r.bottom + 2) return k; }
+  }
+  let lo = 0, hi = len - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; const r = charRect(span, m); if (r && r.bottom + 1 < y) lo = m + 1; else hi = m; }
+  return lo;
 }
 
 export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel, hideUnchanged, cm, cmOpen, jumpTo, toolsSlot }: { A: DocModel; B: DocModel; res: DiffResult; selCid: number | null; onSel: (id: number) => void; hideUnchanged: boolean; toolsSlot?: (el: HTMLElement | null) => void;
@@ -127,7 +157,9 @@ export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel,
   const [pinned, setPinned] = useState<{ a?: Box; b?: Box; row: number; ok: boolean } | null>(null);
   const [align, setAlign] = useState<Align | null>(null);
   const [tick, setTick] = useState(0);
-  const anchor = useRef<{ span: HTMLElement; top: number; idx: number } | null>(null);
+  const anchor = useRef<{ span: HTMLElement; ci: number; top: number; h0: number } | null>(null);
+  // 2.0.6：真的挪了、或另一侧没有对应内容时才提示；本来就齐的只框出来
+  const [chip, chipOut] = useLeave<string>(pinned && !pinned.ok ? 'lone' : align ? 'moved' : null, 150);
   useEffect(() => { setExpanded(new Set()); setAlign(null); setPinned(null); setHover(null); }, [res]);
   const rowOfCid = (cid: number) => res.changes.find((c) => c.id === cid)?.row;
   const bounds = chunkBounds(res, A, B);
@@ -171,32 +203,63 @@ export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel,
       if (!best || bd > 30) return null;
       span = best;
     }
-    const rect = lineRectAt(span, y);
+    return resolve(cell, span, charAt(span, x, y));
+  }, [rows]);
+
+  /** 从“这一格的第几个字”找到这一行，以及另一侧同一个字（或离它最近的字）所在的那一行 */
+  const resolve = (cell: HTMLElement, span: HTMLElement, ci: number): LineHit | null => {
+    const rect = charRect(span, ci);
     if (!rect) return null;
     const row = Number(cell.dataset.row), side = cell.dataset.side as Side;
     const other: Side = side === 'a' ? 'b' : 'a';
     const otherCell = richRef.current!.querySelector(`.cell[data-row="${row}"][data-side="${other}"]`) as HTMLElement | null;
-    const hit: LineHit = { row, side, span, rect };
-    if (otherCell && !otherCell.classList.contains('ph')) {
-      const merged = rows[row].merged;
-      const mi = Number(span.dataset.mi);
-      // 另一侧的词块：合并后的 span 覆盖 data-mi..data-mj 一段序号
-      const others = Array.from(otherCell.querySelectorAll<HTMLElement>('[data-mi]')).map((el) => ({ el, a: Number(el.dataset.mi), b: Number(el.dataset.mj ?? el.dataset.mi) }));
-      const spanOf = (k: number) => others.find((o) => k >= o.a && k <= o.b)?.el || null;
-      // 在合并序列里找离它最近、且另一侧有内容的词（相同的词优先，其次是被替换的词）
-      for (let d = 0; d < merged.length; d++) {
+    const hit: LineHit = { row, side, span, ci, rect };
+    if (!otherCell || otherCell.classList.contains('ph')) return hit;
+    const merged = rows[row].merged;
+    const range = (el: HTMLElement) => ({ el, a: Number(el.dataset.mi), b: Number(el.dataset.mj ?? el.dataset.mi) });
+    const others = Array.from(otherCell.querySelectorAll<HTMLElement>('[data-mi]')).map(range);
+    type Hit = { span: HTMLElement; rect: DOMRect };
+    /** 这一侧 el 的第 c 个字 → 另一侧同一个字；near：没有同一个字时取离它最近的（相同的词优先，其次是被替换的词） */
+    const twinOf = (el: HTMLElement, c: number, near: boolean): Hit | null => {
+      // span 覆盖 data-mi..data-mj 一段序号：先按字数找到是其中哪个词、词里第几个字
+      const me = range(el);
+      let mi = me.a, off = c;
+      for (let k = me.a; k <= me.b; k++) { const len = merged[k]?.[side]?.t.length || 0; if (!len) continue; mi = k; if (off < len) break; if (k < me.b) off -= len; }
+      for (let d = 0; d < (near ? merged.length : 1); d++) {
         for (const k of d === 0 ? [mi] : [mi - d, mi + d]) {
-          const t = merged[k]?.[other];
-          if (!t || t.sep || t.psep || t.ws) continue;
-          const s2 = spanOf(k);
-          const r2 = s2 && lineRectAt(s2);
-          if (s2 && r2) { hit.twin = { span: s2, rect: r2 }; break; }
+          const tk = merged[k]?.[other];
+          if (!tk || tk.sep || tk.psep || tk.ws) continue;
+          const o = others.find((x) => k >= x.a && k <= x.b);
+          if (!o) continue;
+          let at = d === 0 ? Math.min(off, tk.t.length - 1) : k < mi ? tk.t.length - 1 : 0;
+          for (let q = o.a; q < k; q++) at += merged[q]?.[other]?.t.length || 0;
+          const r2 = charRect(o.el, at);
+          if (r2) return { span: o.el, rect: r2 };
         }
-        if (hit.twin) break;
       }
-    }
+      return null;
+    };
+    // 按整行里大多数字落在哪一行来定，不只看点中的那个字：行首一个字在另一侧排在上一行末尾时，不该为它挪一整行
+    const y = (rect.top + rect.bottom) / 2;
+    const votes: { top: number; n: number; hit: Hit }[] = [];
+    cell.querySelectorAll<HTMLElement>('[data-mi]').forEach((el) => {
+      const line = Array.from(el.getClientRects()).find((r) => r.width > 0 && y > r.top && y < r.bottom);
+      const len = el.textContent?.length || 0;
+      if (!line || !len) return;
+      const from = charAt(el, line.left + 1, y), to = charAt(el, line.right - 1, y);
+      const step = Math.max(1, Math.floor((to - from + 1) / 16));
+      for (let c = from; c <= to; c += step) {
+        const h = twinOf(el, c, false);
+        if (!h) continue;
+        const mid = (h.rect.top + h.rect.bottom) / 2;
+        const v = votes.find((x) => Math.abs(x.top - mid) < h.rect.height / 2);
+        if (v) v.n += step; else votes.push({ top: mid, n: step, hit: h });
+      }
+    });
+    votes.sort((a, b) => b.n - a.n);
+    hit.twin = votes[0]?.hit || twinOf(span, ci, true) || undefined;
     return hit;
-  }, [rows]);
+  };
 
   const boxesOf = (hit: LineHit) => {
     const cell = hit.span.closest('.cell') as HTMLElement;
@@ -224,44 +287,62 @@ export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel,
     const target = e.target as HTMLElement;
     const hit = hitTest(e.clientX, e.clientY, target);
     const el = target.closest('[data-cid]') as HTMLElement | null;
-    if (el?.dataset.cid) { skipScroll.current = true; onSel(Number(el.dataset.cid)); }
+    // 2.0.6（R9）：点差异只是选中它，不对齐
+    if (el?.dataset.cid) { skipScroll.current = true; onSel(Number(el.dataset.cid)); return; }
     if (!hit) { setPinned(null); return; }
+    cancelAnimationFrame(glide.current);
     if (!hit.twin) {
       // 另一侧没有可对齐的内容：只保留所选这一行
       setPinned({ ...boxesOf(hit), row: hit.row, ok: false });
       return;
     }
-    // 去掉当前这一行已有的偏移，得到“自然位置”，再决定把哪一侧往下推
-    const off = (s: Side) => (align && align.row === hit.row && align.side === s ? align.px : 0);
+    // 去掉当前这一行已有的偏移（按画面上的实际高度，动画途中点也对），得到“自然位置”，再决定把哪一侧往下推
+    const pad = (s: Side) => (richRef.current!.querySelector(`.cell[data-row="${hit.row}"][data-side="${s}"] > .align-spacer`) as HTMLElement | null)?.getBoundingClientRect().height || 0;
     const other: Side = hit.side === 'a' ? 'b' : 'a';
-    const natMine = hit.rect.top - off(hit.side);
-    const natTwin = hit.twin.rect.top - off(other);
-    const diff = Math.round(natMine - natTwin);
-    const rs = Array.from(hit.span.getClientRects());
-    anchor.current = { span: hit.span, top: hit.rect.top, idx: Math.max(0, rs.findIndex((r) => Math.abs(r.top - hit.rect.top) < 1)) };
+    const diff = (hit.rect.top - pad(hit.side)) - (hit.twin.rect.top - pad(other));
+    const next: Align | null = Math.abs(diff) < 2 ? null : diff > 0 ? { row: hit.row, side: other, px: diff } : { row: hit.row, side: hit.side, px: -diff };
+    anchor.current = { span: hit.span, ci: hit.ci, top: hit.rect.top, h0: next ? pad(next.side) : 0 };
     setTick((t) => t + 1);
-    setAlign(Math.abs(diff) < 2 ? null : diff > 0 ? { row: hit.row, side: other, px: diff } : { row: hit.row, side: hit.side, px: -diff });
+    setAlign(next);
     setPinned({ row: hit.row, ok: true }); // 位置在布局后重新计算
   };
 
-  // 对齐后：保持点击的那一行在屏幕上不动，并重新计算框的位置（只在点击后执行一次）
+  // 对齐后：点击的那一行在屏幕上不动，并重新计算框的位置（只在点击后执行一次）。
+  // 2.0.6：先按终点排好、量好，再从旧高度动过去；途中每一帧都把点的那一行按住
+  const glide = useRef(0);
   useLayoutEffect(() => {
     const a = anchor.current;
     if (!a || !ref.current || !richRef.current) return;
     anchor.current = null;
     if (!a.span.isConnected) return;
-    const lineOf = () => { const rs = a.span.getClientRects(); return rs[a.idx] || rs[0]; };
-    const r1 = lineOf();
-    if (!r1) return;
-    const delta = r1.top - a.top;
-    if (Math.abs(delta) > 0.5) ref.current.scrollTop += delta;
-    const r2 = lineOf();
-    const hit = hitTest(r2.left + 1, r2.top + r2.height / 2, a.span);
-    if (hit) setPinned({ ...boxesOf(hit), row: hit.row, ok: !!hit.twin });
+    const cell = a.span.closest('.cell') as HTMLElement;
+    const settle = () => {
+      const r = charRect(a.span, a.ci);
+      if (!r || !ref.current) return;
+      const d = r.top - a.top;
+      if (Math.abs(d) > 0.5) ref.current.scrollTop += d;
+      const hit = resolve(cell, a.span, a.ci);
+      if (hit) setPinned({ ...boxesOf(hit), row: hit.row, ok: !!hit.twin });
+    };
+    settle();
+    const sp = align && (richRef.current.querySelector(`.cell[data-row="${align.row}"][data-side="${align.side}"] > .align-spacer`) as HTMLElement | null);
+    if (!sp || !align || Math.abs(align.px - a.h0) < 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const D = 220 /* --dur-advance */, to = align.px;
+    let t0 = 0;
+    const step = (now: number) => {
+      if (!sp.isConnected) return;
+      t0 = t0 || now;
+      const p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 3);
+      sp.style.height = `${a.h0 + (to - a.h0) * e}px`;
+      settle();
+      if (p < 1) glide.current = requestAnimationFrame(step);
+    };
+    glide.current = requestAnimationFrame(step);
   }, [tick]);
+  useEffect(() => () => cancelAnimationFrame(glide.current), []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setAlign(null); setPinned(null); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { cancelAnimationFrame(glide.current); setAlign(null); setPinned(null); setHover(null); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -447,10 +528,10 @@ export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel,
           {pinned && frame(pinned.b, pinned.ok ? 'pinned' : 'pinned lone')}
         </div>
       </div>
-      {(align || pinned) && (
-        <div className="align-chip">
-          {t(pinned && !pinned.ok ? '另一侧没有可对应的内容，已标记所选行' : align ? '已把两侧对齐到所选行' : '这一行两侧已经对齐')}
-          <button className="btn sm plain" onClick={() => { setAlign(null); setPinned(null); }}>{t(align ? '撤销对齐' : '取消标记')}</button>
+      {chip && (
+        <div className={`align-chip${chipOut ? ' out' : ''}`} role="status">
+          {t(chip === 'lone' ? '另一侧没有可对应的内容，已标记所选行' : '已把两侧对齐到所选行')}
+          <button className="btn sm plain" onClick={() => { cancelAnimationFrame(glide.current); setAlign(null); setPinned(null); setHover(null); }}>{t(chip === 'lone' ? '取消标记' : '撤销对齐')}</button>
         </div>
       )}
     </>
