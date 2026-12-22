@@ -3,7 +3,7 @@ const api = (window as any).api || {};
 export const platform: string = api.platform || 'darwin';
 export const isMac = platform === 'darwin';
 export const isWin = platform === 'win32';
-/** 'mac' | 'overlay'（隐藏标题栏 + 系统按钮覆盖层）| 'system'（Win10 的系统标题栏） */
+/** 'mac' | 'overlay'（隐藏标题栏 + 系统按钮覆盖层）| 'custom'（Win10：隐藏标题栏 + 自己画的按钮）| 'system'（系统标题栏，--system-frame） */
 export const chrome: string = api.chrome || (isMac ? 'mac' : 'overlay');
 
 /** 'mod+shift+O' → macOS "⇧⌘O"，Windows "Ctrl+Shift+O" */

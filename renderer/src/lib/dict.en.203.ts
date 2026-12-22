@@ -78,4 +78,11 @@ export const EN_203: Record<string, string> = {
   '调整新比较和记录的高度': 'Resize new comparison and history',
   '点正文一行：两侧对齐到这一行': 'Click a line to align both sides to it',
   '点一下': 'Click',
+  // 2.0.7
+  '最小化': 'Minimize',
+  '最大化': 'Maximize',
+  '还原': 'Restore',
+  '界面放大 / 缩小': 'Zoom in / out',
+  '界面恢复原大小': 'Actual size',
+  '全屏': 'Full screen',
 };

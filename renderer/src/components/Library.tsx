@@ -44,6 +44,13 @@ export function TemplatesList({ lib, threadCount, onUse, onAddVersion, onRename,
   return <div className="lib-rows">{tpls.map((tp) => <TemplateRow key={tp.id} tpl={tp} n={threadCount(tp.id)} onUse={onUse} onAddVersion={onAddVersion} onRename={onRename} onDelete={onDelete} onDeleteVersion={onDeleteVersion} />)}</div>;
 }
 
+/** 2.0.7（R12）：两边同名时名字只写一次；只有扩展名不同就写类型 */
+function sameStem(a: { name: string; ext: string }, b: { name: string; ext: string }) {
+  const stem = (s: string) => s.replace(/\.[^.]+$/, '');
+  if (stem(a.name) !== stem(b.name)) return null;
+  return a.ext !== b.ext ? { common: stem(a.name), a: a.ext.toUpperCase(), b: b.ext.toUpperCase() } : { common: stem(a.name), a: t('原始'), b: t('修改后') };
+}
+
 /** 2.0.5：搜索没有结果 */
 export function NoMatch({ q }: { q: string }) {
   return <p className="lib-nomatch" role="status">{t('没有找到「{q}」', { q: q.trim() })}</p>;
@@ -184,7 +191,7 @@ export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, 
 }) {
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
-  const pn = thread ? { common: thread.name, a: thread.a, b: thread.b } : pasted === 2 ? { common: t('粘贴的文字'), a: t('原始'), b: t('修改后') } : pairName(a.name, b.name);
+  const pn = thread ? { common: thread.name, a: thread.a, b: thread.b } : pasted === 2 ? { common: t('粘贴的文字'), a: t('原始'), b: t('修改后') } : pairName(a.name, b.name) || sameStem(a, b);
   return (
     <div className={`lib-row rec-row recent-row${saving ? ' saving' : ''}`} aria-busy={saving || undefined}>
       <button type="button" className="row-open" disabled={saving} title={`${a.name}\n→ ${b.name}`} aria-label={t('打开比较：{a} → {b}', { a: a.name, b: b.name })} onClick={onOpen} />

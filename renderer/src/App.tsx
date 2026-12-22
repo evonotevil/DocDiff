@@ -133,7 +133,7 @@ function timeAgo(ts: number) {
   if (s < 3600) return t('{n} 分钟前', { n: Math.floor(s / 60) });
   if (s < 86400) return t('{n} 小时前', { n: Math.floor(s / 3600) });
   if (s < 86400 * 7) return t('{n} 天前', { n: Math.floor(s / 86400) });
-  return new Date(ts).toLocaleDateString();
+  return fmtShortDate(ts); // 2.0.7（R11）：按界面语言写，不跟系统地区走
 }
 
 function PasswordModal({ name, wrong, onOk, onCancel }: { name: string; wrong: boolean; onOk: (p: string) => void; onCancel: () => void }) {
@@ -1530,7 +1530,10 @@ export default function App() {
     if (!el) return;
     for (let l = 0; l <= 4; l++) {
       el.dataset.level = String(l);
-      if (el.scrollWidth <= el.clientWidth + 1) break;
+      // 2.0.7：scrollWidth 不把“挤进右内边距”算作溢出，而 Windows 的右内边距正是窗口按钮的位置，要按内容区右边比
+      const room = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight);
+      const last = Math.max(...Array.from(el.children, (c) => c.getBoundingClientRect().right));
+      if (last <= room + 1 && el.scrollWidth <= el.clientWidth + 1) break;
     }
   }, []);
   // 完成页的交接区（beta.7 · D1 / D3 / E3）：只有审阅稿真的写好了，才说“要发给对方的就是这份”

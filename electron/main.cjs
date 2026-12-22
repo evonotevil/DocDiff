@@ -31,21 +31,25 @@ const L = (zh) => (LANG === 'en' ? (MENU_EN[zh] || zh) : zh);
 
 // ---------- 平台差异集中在这里（Windows 适配预埋） ----------
 // Windows 10 不支持自定义标题栏覆盖层的颜色（会露出系统默认的灰条），
-// 所以 Win10 回落到系统标准标题栏，Win11（build ≥ 22000）及 Linux 继续用覆盖层。
+// 所以 Win10 隐藏标题栏后自己画窗口按钮（2.0.7，以前回落到系统标题栏）；Win11（build ≥ 22000）及 Linux 用覆盖层。
+// 退路：启动参数 --system-frame 用回系统标题栏。DD_CHROME 只给没打包时的测试用。
 const winBuild = () => { const m = /^\d+\.\d+\.(\d+)/.exec(os.release() || ''); return m ? Number(m[1]) : 0; };
 const isWin = process.platform === 'win32';
-const useOverlay = !isMac && (!isWin || winBuild() >= 22000);
+const CHROME = isMac ? 'mac'
+  : process.argv.includes('--system-frame') ? 'system'
+  : (!app.isPackaged && process.env.DD_CHROME) || (isWin && winBuild() < 22000 ? 'custom' : 'overlay');
+const useOverlay = CHROME === 'overlay';
 
 const PLATFORM = {
   isMac,
   isWin,
   useOverlay,
-  // macOS 用隐藏标题栏 + 红绿灯；Win11 / Linux 用隐藏标题栏 + 系统按钮覆盖层；Win10 用系统标题栏
+  // macOS 用隐藏标题栏 + 红绿灯；Win11 / Linux 用隐藏标题栏 + 系统按钮覆盖层；Win10 用隐藏标题栏 + 自己画的按钮
   windowChrome: (dark) => isMac
     ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 20 } }
     : useOverlay
       ? { titleBarStyle: 'hidden', titleBarOverlay: overlayFor(dark) }
-      : {},
+      : CHROME === 'custom' ? { titleBarStyle: 'hidden' } : {},
 };
 
 // ---------- 持久化：窗口位置 / 最近比较 / 审阅记录 / 设置（1.7.3 起原子写入，失败会告诉界面） ----------
@@ -72,6 +76,15 @@ function restoreBounds() {
 }
 const overlayFor = (dark) => ({ color: dark ? '#131f24' : '#ffffff', symbolColor: dark ? '#f1f7fb' : '#4b4b4b', height: 56 });
 
+const winState = () => ({ max: !!mainWin && mainWin.isMaximized(), focus: !!mainWin && mainWin.isFocused() });
+ipcMain.handle('win-state', () => winState());
+ipcMain.on('win-cmd', (_e, c) => {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (c === 'min') mainWin.minimize();
+  else if (c === 'max') { if (mainWin.isMaximized()) mainWin.unmaximize(); else mainWin.maximize(); }
+  else if (c === 'close') mainWin.close();   // 走原来的关闭询问
+});
+
 function createWindow() {
   const bounds = restoreBounds();
   mainWin = new BrowserWindow({
@@ -85,11 +98,18 @@ function createWindow() {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#131f24' : '#ffffff',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: ['--dd-chrome=' + CHROME],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
     },
   });
+  if (CHROME === 'custom') {
+    // 菜单栏不显示（按 Alt 也不出现），菜单里的快捷键照常
+    mainWin.setMenuBarVisibility(false);
+    const send = () => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('win-state', winState()); };
+    for (const ev of ['maximize', 'unmaximize', 'focus', 'blur', 'restore']) mainWin.on(ev, send);
+  }
   mainWin.loadURL('app://local/index.html');
   mainWin.once('ready-to-show', () => { if (bounds.maximized) mainWin.maximize(); mainWin.show(); });
   const saveBounds = () => { if (!mainWin || mainWin.isDestroyed()) return; store.tryWrite('window.json', { ...mainWin.getNormalBounds(), maximized: mainWin.isMaximized() }); };
@@ -146,6 +166,8 @@ function buildMenu() {
         ...(app.isPackaged ? [] : [{ role: 'reload', label: L('重新加载') }, { role: 'toggleDevTools', label: L('开发者工具') }, { type: 'separator' }]),
         { role: 'resetZoom', label: L('实际大小') },
         { role: 'zoomIn', label: L('放大') },
+        // 不按 Shift 的 Ctrl+= 也能放大
+        { role: 'zoomIn', accelerator: 'CmdOrCtrl+=', visible: false },
         { role: 'zoomOut', label: L('缩小') },
         { type: 'separator' },
         { role: 'togglefullscreen', label: L('全屏') },
@@ -197,7 +219,7 @@ ipcMain.handle('open-dialog', async () => {
 
 ipcMain.handle('read-path', async (_e, p) => readDoc(p));
 
-ipcMain.handle('chrome-info', () => ({ chrome: useOverlay ? 'overlay' : 'system', winBuild: isWin ? winBuild() : 0 }));
+ipcMain.handle('chrome-info', () => ({ chrome: CHROME, winBuild: isWin ? winBuild() : 0 }));
 
 // ---------- 检查更新（阶段 0：只检查，不下载安装） ----------
 // 为什么不做自动下载安装：electron-builder 官方明确要求 "macOS application must be signed in
@@ -559,7 +581,7 @@ app.whenReady().then(() => {
   try {
     const g = app.getGPUFeatureStatus() || {};
     console.log('[DocDiff] platform=%s release=%s titlebar=%s gpu_compositing=%s canvas=%s rasterization=%s',
-      process.platform, os.release(), useOverlay ? 'overlay' : 'system',
+      process.platform, os.release(), CHROME,
       g.gpu_compositing, g['2d_canvas'], g.rasterization);
   } catch {}
   // 开发模式（npm start）下 Dock 也显示 DocDiff 图标；打包后由 icon.icns 提供

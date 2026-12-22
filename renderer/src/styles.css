@@ -402,8 +402,6 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 /* 1.9.9：字标和下面内容（.home-inner 最宽 1080，左右 32）的左边缘对齐；窗口窄时 Mac 退到红绿灯右侧 */
 .home-top { padding-left: max(var(--space-8), calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 与 .home-inner 的最大宽度一致 */
 [data-platform='mac'] .home-top { padding-left: max(92px, calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 窗口按钮区 */
-[data-chrome='overlay'] .home-top { padding-right: 150px; } /* token-exempt: 窗口按钮区 */
-[data-chrome='system'] .home-top { padding-right: var(--space-8); }
 .wordmark { font: 900 26px/1 var(--round); color: var(--brand); letter-spacing: -.5px; display: flex; align-items: center; gap: 8px; } /* token-exempt: 品牌字标 */
 .wordmark small { font-size: 12px; font-weight: 800; color: var(--text-3); letter-spacing: .3px; margin-top: 6px; } /* token-exempt: 品牌字标 */
 .home-top .spacer { flex: 1; }
@@ -558,7 +556,7 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 
 /* ---------- 工具栏 ---------- */
 .tbar { grid-row: 1; grid-column: 2 / 4; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) 0 var(--space-4); background: var(--surface); border-bottom: 2px solid var(--swan); min-width: 0; }
-[data-chrome='overlay'] .tbar { padding-right: 150px; } /* token-exempt: 窗口按钮区 */
+:is([data-chrome='overlay'], [data-chrome='custom']) .tbar { padding-right: 150px; } /* token-exempt: 窗口按钮区 */
 /* 侧栏收起（1.7.1）：工具栏铺满整个窗口宽度，开关是它的第一个按钮；macOS 给红绿灯留 84px，全屏时不留 */
 .shell.nav-mini .tbar { grid-column: 1 / 4; padding-left: var(--space-3); }
 [data-platform='mac'] .shell.nav-mini .tbar { padding-left: 84px; } /* token-exempt: 窗口按钮区 */
@@ -2086,7 +2084,7 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 .home-top { position: relative; height: 52px; border-bottom: 0; background: transparent; gap: var(--space-2);
   padding-left: max(var(--space-8), calc((100% - 1080px) / 2 + var(--space-8))); padding-right: max(var(--space-8), calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 与 .home-inner 的最大宽度一致 */
 [data-platform='mac'] .home-top { padding-left: max(92px, calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 窗口按钮区 */
-[data-chrome='overlay'] .home-top { padding-right: max(150px, calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 窗口按钮区 */
+:is([data-chrome='overlay'], [data-chrome='custom']) .home-top { padding-right: max(150px, calc((100% - 1080px) / 2 + var(--space-8))); } /* token-exempt: 窗口按钮区 */
 .home-top .wordmark { font-size: var(--fs-20); gap: var(--space-1-5); }
 .home-top .ht-pill { margin-left: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--feather-tint); color: var(--feather-ink); font-size: var(--fs-12); font-weight: 800; white-space: nowrap; }
 .home-top .btn.sm.plain { color: var(--text-2); }
@@ -2266,3 +2264,14 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 @keyframes chip-in { from { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(.96); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes chip-out { to { opacity: 0; } }
 .line-frame.pinned { transition: none; animation: fade-in var(--dur-hover) ease-out; }
+
+/* =========================================================
+   2.0.7（R13）：Windows 10 自己画的窗口按钮（组件 WindowButtons），样子照 Windows 11
+   ========================================================= */
+.win-btns { position: fixed; top: 0; right: 0; z-index: 9000; display: flex; -webkit-app-region: no-drag; color: var(--eel); }
+.win-btns .wb { width: 46px; height: 56px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; cursor: default; } /* token-exempt: 系统窗口按钮的尺寸 */
+.win-btns .wb:hover { background: var(--swan); }
+.win-btns .wb.close:hover { background: #e81123; color: #fff; } /* token-exempt: Windows 关闭按钮的系统红 */
+.win-btns .wb.close:active { background: #f1707a; color: #fff; } /* token-exempt: Windows 关闭按钮的系统红 */
+.win-btns.blur { color: var(--hare); }
+[data-fullscreen='1'] .win-btns { display: none; }

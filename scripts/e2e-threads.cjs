@@ -62,7 +62,7 @@ const decideOn = async (win, re, key) => { await win.evaluate((r) => [...documen
   await win.waitForSelector('.mod-tabs', { timeout: 15000 });
   await win.evaluate(() => document.querySelectorAll('.mod-tabs button')[1].click()); // 1.9.1：往来稿在左卡片的第二个页签
   await win.waitForSelector('.mod-lib .lib-row', { timeout: 15000 });
-  ok('home lists the negotiation', /采购合同-V2/.test(await text(win, '.mod-lib')), { card: (await text(win, '.mod-lib')).replace(/\s+/g, ' ').slice(0, 100) });
+  ok('home lists the negotiation', /采购合同/.test(await text(win, '.mod-lib')) && /V2\s*→\s*V3/.test(await text(win, '.mod-lib')), { card: (await text(win, '.mod-lib')).replace(/\s+/g, ' ').slice(0, 100) });
   await pickNext(F('V4'));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('menu', 'open-right'));
   await win.waitForSelector('.lib-match', { timeout: 15000 }).catch(() => {});
@@ -74,6 +74,8 @@ const decideOn = async (win, re, key) => { await win.evaluate((r) => [...documen
   ok('V4 added and compared with V3', /V3\s*→\s*V4/.test(await text(win, '.ver-chip')), { ms: Date.now() - t0 });
   // 4. “上轮”提示：违约金又改回 15%
   await win.waitForTimeout(500);
+  await toReview(win); // 2.0 起加入新版本后留在当前模式；“上轮”提示、条款历史只在修订审阅里
+  await win.waitForTimeout(400);
   await win.evaluate(() => [...document.querySelectorAll('.dlist .drow')].find((x) => /十五/.test(x.textContent))?.click());
   await win.waitForTimeout(300);
   const hint = await text(win, '.rb-hint');

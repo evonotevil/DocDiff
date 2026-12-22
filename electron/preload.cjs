@@ -1,13 +1,15 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const os = require('os');
-const winBuild = () => { const m = /^\d+\.\d+\.(\d+)/.exec(os.release() || ''); return m ? Number(m[1]) : 0; };
-// Win10 用系统标题栏，Win11 / Linux 用按钮覆盖层（与主进程保持一致）
-const CHROME = process.platform === 'darwin' ? 'mac' : (process.platform === 'win32' && winBuild() < 22000) ? 'system' : 'overlay';
+// 窗口外壳由主进程定（mac / overlay / custom / system），这里只读结果，避免两边各算一遍算出不一样
+const CHROME = (process.argv.find((a) => a.startsWith('--dd-chrome=')) || '').slice(12) || (process.platform === 'darwin' ? 'mac' : 'overlay');
 
 contextBridge.exposeInMainWorld('api', {
   platform: process.platform,
   chrome: CHROME,
   chromeInfo: () => ipcRenderer.invoke('chrome-info'),
+  winCmd: (c) => ipcRenderer.send('win-cmd', c),
+  winState: () => ipcRenderer.invoke('win-state'),
+  onWinState: (cb) => { const h = (_e, s) => cb(s); ipcRenderer.on('win-state', h); return () => ipcRenderer.removeListener('win-state', h); },
   openDialog: () => ipcRenderer.invoke('open-dialog'),
   readPath: (p) => ipcRenderer.invoke('read-path', p),
   pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },
