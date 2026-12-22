@@ -1,12 +1,12 @@
 {
-  "version": "2.0.6",
+  "version": "2.0.7",
   "pubDate": "2026-12-22",
-  "notes": "· 拖动首页「新比较」和「记录」之间的分隔条即可调整高度，双击恢复默认。应用会记住上次的高度。\n· 首页提示气泡会自动收起，格式说明中补充了一次拖入两份文件的提示。\n· 修复富文本手动对齐偶尔选错行的问题，对齐提示移到文件名下方。",
+  "notes": "· Windows 10 改用应用内窗口按钮，可用 --system-frame 恢复系统标题栏。修复 Windows 11 窄窗口下导出按钮和检查器开关被遮挡的问题。\n· 首页记录统一日期格式，同名文件只显示一次文件名，在版本列区分两份文档。\n· 快捷键表补充界面缩放、恢复原大小和全屏操作。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.6/DocDiff-2.0.6-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.6/DocDiff-2.0.6-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.6/DocDiff-Setup-2.0.6.exe",
-    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.6/DocDiff-2.0.6-win-x64.zip",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.6"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-2.0.7-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-2.0.7-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-Setup-2.0.7.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-2.0.7-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.7"
   }
 }
