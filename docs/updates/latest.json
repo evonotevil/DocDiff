@@ -1,12 +1,12 @@
 {
-  "version": "2.0.8",
+  "version": "2.0.9",
   "pubDate": "2026-12-24",
-  "notes": "· 比较页简化文件名和栏标题，纯文本与 OCR 合并视图新增红绿图例。\n· 修订审阅时优先保留「生成审阅稿」和「导出」按钮文字，富文本视图缩小页眉、页脚占用的空间。\n· 首页显示还需添加的文档数量，优化历史记录中的文件名和审阅状态。",
+  "notes": "· 首页新增七个节日的插图和问候语，可在「设置 → 通用」里关闭「节日布置」。\n· 打开比较时，文件名从首页移到工具栏。从记录打开大文件时，进度提示显示在对应行。\n· 修复「最近比较」菜单中点击「存为往来稿」没有反应的问题。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-2.0.8-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-2.0.8-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-Setup-2.0.8.exe",
-    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-2.0.8-win-x64.zip",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.8"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.9/DocDiff-2.0.9-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.9/DocDiff-2.0.9-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.9/DocDiff-Setup-2.0.9.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.9/DocDiff-2.0.9-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.9"
   }
 }
