@@ -32,6 +32,31 @@ export const HOLIDAYS: Holiday[] = [
   H('anniversary', '我们的纪念日', 'cake', '我们认识一周年啦！'),
 ];
 
+/**
+ * 日期表到 2036 年为止。之后的农历节日用系统自带的农历现算，复活节用公式算；
+ * 其余宗教节日各地算法不一，没有数据就不出现。
+ */
+const LUNAR: Record<string, string> = { springFestival: '1/1', lantern: '1/15', dragonBoat: '5/5', qixi: '7/7', midAutumn: '8/15' };
+const calc: Record<number, Record<string, string>> = {};
+export function movable(y: number): Record<string, string> {
+  if (MOVABLE[y]) return MOVABLE[y];
+  if (calc[y]) return calc[y];
+  const out: Record<string, string> = {};
+  try {
+    const f = new Intl.DateTimeFormat('en-u-ca-chinese', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+    // 闰月写成「5bis」，和正常月份不相等，不会误认
+    for (let ms = Date.UTC(y, 0, 15, 12); ms < Date.UTC(y, 10, 1); ms += 86400000) {
+      const p = f.formatToParts(ms), md = `${p.find((x) => x.type === 'month')?.value}/${p.find((x) => x.type === 'day')?.value}`;
+      for (const id in LUNAR) if (LUNAR[id] === md && !out[id]) out[id] = new Date(ms).toISOString().slice(0, 10);
+    }
+  } catch { /* 系统没有农历数据：这一年的农历节日不出现 */ }
+  // 复活节（格里历算法）
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), q = h + l - 7 * m + 114;
+  out.easter = `${y}-${String(Math.floor(q / 31)).padStart(2, '0')}-${String((q % 31) + 1).padStart(2, '0')}`;
+  return (calc[y] = out);
+}
+
 const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const shift = (s: string, days: number) => { const [y, m, d] = s.split('-').map(Number); return key(new Date(y, m - 1, d + days)); };
 /** 节日当天前后的窗口（前 a 天到后 b 天） */
@@ -40,7 +65,7 @@ const inWin = (today: string, day: string | undefined, a = 0, b = 0) => !!day &&
 /** 这一天命中的所有节日 id */
 export function hitsOn(now: Date): string[] {
   const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate(), k = key(now);
-  const mv = MOVABLE[y] || {};
+  const mv = movable(y);
   const thanks = (() => { const first = new Date(y, 10, 1).getDay(); return key(new Date(y, 10, 1 + ((4 - first + 7) % 7) + 21)); })();
   const since = new Date(mascotData().since);
   const years = y - since.getFullYear();
@@ -73,8 +98,8 @@ export function hitsOn(now: Date): string[] {
 }
 
 /** 今天是哪个节日（没有就是 null）。同一天撞上两个时按上面的顺序取第一个 */
-export function holidayOn(now = new Date()): (Holiday & { text: string }) | null {
-  const id = hitsOn(now)[0];
+export function holidayOn(now = new Date(), skip: string[] = []): (Holiday & { text: string }) | null {
+  const id = hitsOn(now).find((x) => !skip.includes(x));
   const h = HOLIDAYS.find((x) => x.id === id);
   if (!h) return null;
   const since = new Date(mascotData().since);

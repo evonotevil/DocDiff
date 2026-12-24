@@ -20,7 +20,7 @@ const api = (window as any).api;
 export interface UpdInfo { status: 'new' | 'latest' | 'error' | 'off'; current: string; latest?: string; url?: string; notes?: string; pubDate?: string; error?: string }
 
 export interface SettingsValues {
-  lang: Lang; theme: 'light' | 'dark'; paperFollowTheme: boolean; sound: boolean; celebrate: boolean; mascotWalk: boolean;
+  lang: Lang; theme: 'light' | 'dark'; paperFollowTheme: boolean; sound: boolean; celebrate: boolean; mascotWalk: boolean; festive: boolean;
   reviewerName: string; reviewerInitials: string; authorName: string; commentAccepted: boolean;
   draftName: string; finalName: string;
   draftMissing: 'auto' | 'ask';
@@ -236,8 +236,12 @@ export function SettingsModal({ v, set, onClose, upd, initialTab = 'general', sa
               <Opt label={t('音效')} hint={t('审阅修订时的轻提示音')}><Switch on={v.sound} onChange={(x) => set('sound', x)} label={t('音效')} /></Opt>
               <Opt label={t('审阅完成时放彩纸')}><Switch on={v.celebrate} onChange={(x) => set('celebrate', x)} label={t('审阅完成时放彩纸')} /></Opt>
               {/* 1.9：说明只写一行，细节放进 ⓘ */}
-              <Opt label={t('让对对出来走走')} hint={<>{t('首页、审阅过半和完成时出来打个招呼')}<Info label={t('让对对出来走走')}>{t('节日装扮和彩蛋也跟着这个开关。关掉后只在第一次用的首页、比较中、出错和完成时出现，不带新动作和道具。系统开启“减少动态效果”时只显示静态图。')}</Info></>}>
+              <Opt label={t('让对对出来走走')} hint={<>{t('首页、审阅过半和完成时出来打个招呼')}<Info label={t('让对对出来走走')}>{t('彩蛋也跟着这个开关。关掉后只在第一次用的首页、比较中、出错和完成时出现，不带新动作和道具。系统开启“减少动态效果”时只显示静态图。')}</Info></>}>
                 <Switch on={v.mascotWalk} onChange={(x) => set('mascotWalk', x)} label={t('让对对出来走走')} />
+              </Opt>
+              {/* 2.0.9（R16）：节日布置，单独一个开关 */}
+              <Opt label={t('节日布置')} hint={<>{t('春节、中秋、圣诞等七个节日前后，首页换一枚章，对对换一句话')}<Info label={t('节日布置')}>{t('从节日前 3 天到节后 1 天。日期在本机算，不联网。其余节日只在当天给对对换装扮。关掉后，插图、对对的话和装扮都和平常一样。')}</Info></>}>
+                <Switch on={v.festive} onChange={(x) => set('festive', x)} label={t('节日布置')} />
               </Opt>
             </>
           )}

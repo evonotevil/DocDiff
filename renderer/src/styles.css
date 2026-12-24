@@ -2320,3 +2320,28 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 /* 页眉、页脚、脚注只有一两行，纸片不用正文那么大的上下留白 */
 .rich .cell.sec-s.first { padding-top: var(--space-4); }
 .rich .cell.sec-s.last { padding-bottom: var(--space-4); }
+
+/* =========================================================
+   2.0.9：节日布置（R16）、打开比较的过渡
+   ========================================================= */
+/* 对对的节日气泡：字比平常大一号，差异标记和纸上同一套颜色、线型 */
+.home-peek.inline.mini .m-bubble.fest { font-size: var(--fs-15); padding: var(--space-1) var(--space-3); bottom: 1px; }
+.fm { padding: 1px 3px; border-radius: var(--radius-2xs); }
+.fm-d + .fm-i { margin-left: 3px; }
+.fm-d { color: var(--d-del); background: linear-gradient(var(--d-del), var(--d-del)) 0 54% / 100% 2px no-repeat, var(--d-del-hl); }
+.fm-i { color: var(--d-ins); background: var(--d-ins-hl); box-shadow: inset 0 -2px 0 var(--d-ins); }
+.fm-f { color: var(--diff-fmt-ink); background: var(--diff-fmt-hl); border-bottom: 2px dashed var(--diff-fmt-ink); border-radius: var(--radius-2xs) var(--radius-2xs) 0 0; padding-bottom: 0; }
+.fm-m { color: var(--diff-move-ink); background: var(--diff-move-hl); border-bottom: 4px double var(--diff-move-ink); border-radius: var(--radius-2xs) var(--radius-2xs) 0 0; padding-bottom: 0; }
+/* 今天第一次看到：章落下来，旧字划掉，新字写上 */
+.fest-stamp { transform-box: view-box; transform-origin: 51px 60px; }
+.fest-stamp.play { animation: fest-drop var(--dur-pop) var(--ease) var(--dur-hover) both; }
+@keyframes fest-drop { from { opacity: 0; transform: translateY(-7px) scale(1.06); } }
+.m-bubble.play .fm-d { animation: fest-strike var(--dur-advance) var(--ease) var(--dur-mascot-long) both; }
+.m-bubble.play .fm-i, .m-bubble.play .fm-f, .m-bubble.play .fm-m { animation: fest-write var(--dur-advance) var(--ease) var(--dur-moment) both; }
+@keyframes fest-strike { from { color: var(--eel); background-size: 0 2px; background-color: transparent; } }
+@keyframes fest-write { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fest-stamp.play, .m-bubble.play .fm { animation: none; } }
+/* 首页 → 比较页：文件名走到工具栏（lib/enter.ts）。盖在上面的首页复制层，里面的动画都停住 */
+.enter-layer { position: fixed; inset: 0; z-index: var(--z-toast); pointer-events: none; }
+.enter-layer, .enter-layer * { animation: none !important; transition: none !important; }
+.enter-ghost.filechip, .enter-ghost.ver-chip { position: fixed; z-index: var(--z-moment); display: flex; align-items: center; min-width: 0; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; transform-origin: 0 50%; will-change: transform; white-space: nowrap; }

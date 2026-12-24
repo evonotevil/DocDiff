@@ -18,10 +18,12 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
  *  - alive：每 4–7 秒眨一次眼。
  * 图形和 Figma 品牌页 mascot/* 组件一致；纯装饰，不进读屏顺序。
  */
-export function Mascot({ mood = 'happy', size = 120, className = '', act, pose, alive, replay }: {
+export function Mascot({ mood = 'happy', size = 120, className = '', act, pose, alive, replay, dress }: {
   mood?: Mood; size?: number; className?: string; act?: string; pose?: Pose; alive?: boolean;
   /** 换一个值就重放一次动效 */
   replay?: number;
+  /** 2.0.9：今天的节日装扮。动作自己带道具时让给动作，不带时一直穿着（以前换个动作就掉了） */
+  dress?: string;
 }) {
   const on = useMascotOn();
   const a = on && act ? ACTION[act] : undefined;
@@ -36,6 +38,7 @@ export function Mascot({ mood = 'happy', size = 120, className = '', act, pose, 
   // 第一次见到某个动作就记进图鉴（只在开关打开时）
   useEffect(() => { if (a) markSeen('act:' + a.id); }, [a?.id]);
   const p: Pose = { mood, ...(on ? pose : undefined), ...(a ? a.pose : undefined) };
+  if (on && dress && !p.props?.length) p.props = [dress];
   if (blink && !p.blink && p.mood !== 'cheer' && p.mood !== 'sleepy') p.blink = true;
   const html = useMemo(() => mascotSvg(p), [JSON.stringify(p)]);
   const anim = a?.anim || '';

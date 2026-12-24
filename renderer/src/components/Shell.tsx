@@ -14,6 +14,8 @@ import { Popover, MenuItem } from './Popover';
 import { Kbd, splitName, MidName, TypeTag } from './ui';
 import { short, KIND_LABEL } from './ChangeList';
 import * as I from './icons';
+import { IlloFest } from './Festival';
+import type { Fest } from '../lib/mascot/festival';
 
 export type Side = 0 | 1;
 export const sideLabel = (s: Side) => t(s ? '修改后文档' : '原始文档');
@@ -29,7 +31,7 @@ export const MODES = [
 ];
 
 // ---------- 首页组件 ----------
-export function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, onPaste, compact, tall, over }: {
+export function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, onPaste, compact, tall, over, fest, play }: {
   side: Side; doc: DocModel | null; loading: boolean; error: string | null;
   onOpen: () => void; onFiles: (f: FileInfo[]) => void; onClear: () => void; onPaste: () => void;
   /** 老用户首页（beta.7 · H）：一行写清是哪一边 + 两个按钮，约 88 高；整块照旧能拖放 */
@@ -38,6 +40,8 @@ export function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, 
   tall?: boolean;
   /** 说明动画 / 教程里演示「拖进来」时强制显示拖入状态 */
   over?: boolean;
+  /** 2.0.9：节日时左边插图换一枚章；play = 今天第一次看到，章落下来一次 */
+  fest?: Fest | null; play?: boolean;
 }) {
   const d0 = useDrop(onFiles);
   const d = over ? { ...d0, over: true } : d0;
@@ -62,7 +66,7 @@ export function DropZone({ side, doc, loading, error, onOpen, onFiles, onClear, 
         </> : <>
           {/* 2.0.5：横排——左边插图，右边标题和两个小按钮；支持的格式写在卡片标题行 */}
           <div className="dz-empty">
-          {side ? <I.IlloDropB size={64} /> : <I.IlloDropA size={64} />}
+          {side ? <I.IlloDropB size={64} /> : fest ? <IlloFest id={fest.id} size={64} play={play} /> : <I.IlloDropA size={64} />}
           <div className="dz-tx">
           <div className="title">{t('拖入{s}', { s: sideLabel(side) })}</div>
           <div className="acts"><button className="btn sm blue" onClick={onOpen} title={`${t('选择文件')} · ${kbd(side ? 'mod+shift+O' : 'mod+O')}`}><I.IconUpload />{t('选择文件')}</button><button className="btn sm" onClick={onPaste}><I.IconPaste />{t('粘贴文字')}</button></div>

@@ -21,7 +21,9 @@ const VERB: Record<Verdict, string> = { a: '接受', r: '拒绝', h: '待议' };
 const cut = (s: string, n = 24) => (s.length > n ? s.slice(0, n) + '…' : s);
 
 /** 首页「往来稿」页签里的列表（1.9.1：放进首页左卡片的页签，标题和归档切换在卡片标题条上） */
-export function ThreadsList({ threads, archived, onOpen, onRename, onArchive, onDelete, onDemo, query = '' }: {
+export function ThreadsList({ threads, archived, onOpen, onRename, onArchive, onDelete, onDemo, query = '', opening }: {
+  /** 2.0.9：正在打开的往来稿 id */
+  opening?: string | null;
   threads: Thread[]; archived?: boolean; onOpen: (th: Thread) => void; onRename: (th: Thread, name: string) => void;
   onArchive: (th: Thread, on: boolean) => void; onDelete: (th: Thread) => void; onDemo?: () => void;
   /** 2.0.5：记录卡顶部的搜索词 */
@@ -31,10 +33,10 @@ export function ThreadsList({ threads, archived, onOpen, onRename, onArchive, on
   const q = query.trim().toLowerCase();
   const shown = q ? threads.filter((th) => th.name.toLowerCase().includes(q) || th.versions.some((v) => (v.label || v.file.name).toLowerCase().includes(q))) : threads;
   if (q && shown.length === 0) return <NoMatch q={query} />;
-  return <div className="lib-rows">{shown.map((th) => <ThreadRow key={th.id} th={th} onOpen={onOpen} onRename={onRename} onArchive={onArchive} onDelete={onDelete} />)}</div>;
+  return <div className="lib-rows">{shown.map((th) => <ThreadRow key={th.id} opening={opening === th.id} th={th} onOpen={onOpen} onRename={onRename} onArchive={onArchive} onDelete={onDelete} />)}</div>;
 }
 
-function ThreadRow({ th, onOpen, onRename, onArchive, onDelete }: { th: Thread; onOpen: (th: Thread) => void; onRename: (th: Thread, n: string) => void; onArchive: (th: Thread, on: boolean) => void; onDelete: (th: Thread) => void }) {
+function ThreadRow({ th, opening, onOpen, onRename, onArchive, onDelete }: { th: Thread; opening?: boolean; onOpen: (th: Thread) => void; onRename: (th: Thread, n: string) => void; onArchive: (th: Thread, on: boolean) => void; onDelete: (th: Thread) => void }) {
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
@@ -56,7 +58,7 @@ function ThreadRow({ th, onOpen, onRename, onArchive, onDelete }: { th: Thread; 
         : <span className="rc-name nm" title={th.name}>{th.name}</span>}
       <span className="rc-ver">{ver}{th.versions.length > 2 ? ' · ' + t('共 {n} 版', { n: th.versions.length }) : ''}</span>
       <span className="rc-time">{last ? md(last.added) : ''}</span>
-      <RowStatus prog={r ? { total: r.total, decided: r.decided } : null} />
+      <RowStatus opening={opening} prog={r ? { total: r.total, decided: r.decided } : null} />
       <button ref={more} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><I.IconMore /></button>
       <Popover anchor={more} open={menu} onClose={() => setMenu(false)} width={260} title={th.name}>
         <MenuItem icon={<I.IconEdit />} onClick={() => { setMenu(false); setEdit(th.name); }}>{t('重命名')}</MenuItem>

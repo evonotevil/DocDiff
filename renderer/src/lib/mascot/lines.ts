@@ -3,14 +3,19 @@
 import { t } from '../i18n';
 import { todayCount } from './store';
 import type { Pose } from './svg';
-import { holidayOn } from './holidays';
+import { holidayOn, hitsOn, HOLIDAYS } from './holidays';
+import { festOn, festLine, festText, FEST_IDS, type Fest } from './festival';
 import { markSeen } from './store';
 
-export interface Line { text: string; pose?: Pose; act?: string }
+export interface Line { text: string; pose?: Pose; act?: string;
+  /** 2.0.9：节日的「一处修订」，气泡一直留着 */
+  fest?: Fest }
+/** 节日装扮的道具名 */
+export const festProp = (f: Fest) => HOLIDAYS.find((h) => h.id === f.id)!.prop;
 
 const GN = 'docdiff.goodnight';
 /** justDone：刚审完一份回到首页；dark：深色模式 */
-export function homeLine(now = new Date(), justDone = false, dark = false): Line {
+export function homeLine(now = new Date(), justDone = false, dark = false, festive = true): Line {
   if (justDone) return { text: t('上一份审完了，干得漂亮。'), act: 'clap' };
   // 1.9.1 晚安对对：23 点后、深色模式，戴睡帽说晚安。每晚最多一次（凌晨算前一晚）
   const hh = now.getHours();
@@ -23,8 +28,14 @@ export function homeLine(now = new Date(), justDone = false, dark = false): Line
       return { text: t('夜深了，比完这份早点休息。'), pose: { mood: 'sleepy', props: ['nightcap'] } };
     }
   }
-  // 节日：只换道具和一句话（第一次见到时记进图鉴）
-  const hol = holidayOn(now);
+  // 2.0.9：七个主要节日有整套布置（节前 3 天到节后 1 天）；其余节日只在当天换道具和一句话。
+  // 当天撞上时，正日子优先。第一次见到时记进图鉴——按节日当天记，不因为提前布置就提前解锁
+  const fest = festive ? festOn(now) : null;
+  const hol = festive ? holidayOn(now, FEST_IDS) : null;
+  if (fest && (fest.day === 0 || !hol)) {
+    if (hitsOn(now).includes(fest.id)) markSeen('hol:' + fest.id);
+    return { text: festText(festLine(fest)), pose: { mood: 'cheer', props: [festProp(fest)] }, fest };
+  }
   if (hol) { markSeen('hol:' + hol.id); return { text: hol.text, pose: { mood: 'cheer', props: [hol.prop] } }; }
   const h = now.getHours(), wd = now.getDay(), n = todayCount();
   const pool: Line[] = [{ text: t('把两份文件拖进来，我帮你一处处找。') }];

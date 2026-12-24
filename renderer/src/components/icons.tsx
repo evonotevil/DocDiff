@@ -139,11 +139,11 @@ export const IlloTpl = (p: IlloP) => (
   </Illo>
 );
 // ---------- 2.0.5：首页放置区插图（文档 + 加号 / 文档 + 笔），72 网格 ----------
-const DropIllo = ({ size = 64, children }: IlloP & { children: React.ReactNode }) => (
+export const DropIllo = ({ size = 64, children }: IlloP & { children: React.ReactNode }) => (
   <svg width={size} height={size} viewBox="0 0 72 72" fill="none" aria-hidden className="illo drop-illo">{children}</svg>
 );
-const dPaper = { fill: 'var(--surface)', stroke: 'var(--swan)', strokeWidth: 3, strokeLinejoin: 'round' as const };
-const dLine = { stroke: 'var(--swan)', strokeWidth: 4, strokeLinecap: 'round' as const };
+export const dPaper = { fill: 'var(--surface)', stroke: 'var(--swan)', strokeWidth: 3, strokeLinejoin: 'round' as const };
+export const dLine = { stroke: 'var(--swan)', strokeWidth: 4, strokeLinecap: 'round' as const };
 /** 原始文档：文档 + 绿色加号 */
 export const IlloDropA = (p: IlloP) => (
   <DropIllo {...p}>

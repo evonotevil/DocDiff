@@ -89,4 +89,10 @@ export const EN_203: Record<string, string> = {
   '还差 1 份文档': 'Add one more file', '还差 2 份文档': 'Add two files',
   '两份叠在一起，框里是不同的地方': 'Both versions overlaid; boxes mark what differs',
   '左边是{a}，右边是{b}': 'Left: {a} · Right: {b}',
+  // 2.0.9
+  '节日布置': 'Festive touches',
+  '春节、中秋、圣诞等七个节日前后，首页换一枚章，对对换一句话': 'Around seven holidays, the home screen gets a new badge and Diffy a new line',
+  '从节日前 3 天到节后 1 天。日期在本机算，不联网。其余节日只在当天给对对换装扮。关掉后，插图、对对的话和装扮都和平常一样。': 'From 3 days before to 1 day after. Dates are worked out on this computer, offline. On other holidays Diffy just dresses up for the day. Turn this off to keep the usual picture, lines and outfit.',
+  '彩蛋也跟着这个开关。关掉后只在第一次用的首页、比较中、出错和完成时出现，不带新动作和道具。系统开启“减少动态效果”时只显示静态图。': 'Easter eggs follow this switch too. When off, Diffy only appears on the first-run home screen, while comparing, on errors and when you finish, without new moves or props. With reduced motion on, Diffy stays still.',
+  '正在打开…': 'Opening…',
 };

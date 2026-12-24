@@ -29,6 +29,8 @@ import { SettingsModal, SettingsValues, UpdInfo, APP_VERSION, type Tab as Settin
 import { Modal } from './components/Modal';
 import { Mascot, Confetti, MascotOn, Bubble, useFade } from './components/Mascot';
 import { SplitHandle, useHomeSplit } from './components/SplitHandle';
+import { useFestival } from './components/Festival';
+import { captureHome, playEnter, cancelEnter, enterFrom, enterDone } from './lib/enter';
 import { HomePeek, ReviewPeek, useReviewPeek, WaitMascot, useCare } from './components/MascotScenes';
 import { markSeen, countCompare, gate as mascotGate } from './lib/mascot/store';
 import { Wordmark, LogoMark } from './components/Logo';
@@ -78,6 +80,8 @@ interface Prefs {
   paperFollowTheme: boolean; celebrate: boolean;
   /** 1.9：让对对出来走走（默认开） */
   mascotWalk: boolean;
+  /** 2.0.9：节日布置（默认开） */
+  festive: boolean;
   // 1.8：审阅稿、定稿的文件名，{name} = 对方文件名
   draftName: string; finalName: string;
   /** 以前的审阅稿被删了或挪走了：自动重新生成 / 先问我（beta.6） */
@@ -99,7 +103,7 @@ const DEFAULT_PREFS: Prefs = {
   reviewerName: sysUser, reviewerInitials: initialsOf(sysUser), reviewerAsked: false,
   authorName: '', commentAccepted: true,
   riskMoney: true, riskDate: true, keywords: DEFAULT_KEYWORDS,
-  paperFollowTheme: false, celebrate: false, mascotWalk: true,
+  paperFollowTheme: false, celebrate: false, mascotWalk: true, festive: true,
   draftName: '', finalName: '', draftMissing: 'auto', ourMembers: [], formatting: true, rbCollapsed: false,
 };
 function loadPrefs(): Prefs {
@@ -347,6 +351,25 @@ export default function App() {
       setBusy((b) => setSide(b, side, false));
     }
   }, []);
+  // 2.0.9（R22）：从首页打开一对现成的文件——先在后台读好，再和「进入比较页」同一次更新，
+  // 上面两个放置区不会先转圈、再换成文件卡。读不了（要密码、出错）时退回原来的读法，由放置区说明
+  const comparedRef = useRef(false); comparedRef.current = compared;
+  const loadBoth = useCallback(async (fa: FileInfo, fb: FileInfo) => {
+    if (comparedRef.current) { await Promise.all([loadFile(0, fa), loadFile(1, fb)]); return; }
+    try { const ds = await Promise.all([loadDoc(fa), loadDoc(fb)]); setErrs([null, null]); setDocs([ds[0], ds[1]]); }
+    catch { await Promise.all([loadFile(0, fa), loadFile(1, fb)]); }
+  }, [loadFile]);
+  /** 进入比较页：在首页时先留住画面，好让文件名走过去 */
+  const enterCompare = useCallback(() => { if (!comparedRef.current) captureHome(); setCompared(true); }, []);
+  // 正在打开哪一条记录：0.2 秒还没好才在那一行写「正在打开…」，避免一闪
+  const [opening, setOpening] = useState<string | null>(null);
+  const openKey = useRef<string | null>(null);
+  const withOpening = async (key: string, run: () => Promise<unknown>) => {
+    if (openKey.current) return;
+    openKey.current = key;
+    const tm = setTimeout(() => setOpening(key), 200);
+    try { await run(); } finally { clearTimeout(tm); openKey.current = null; setOpening(null); enterFrom(null); }
+  };
   const open = useCallback(async (side: Side) => { const f = await api.openDialog(); if (f) loadFile(side, f); }, [loadFile]);
   const onFiles = useCallback((side: Side, fs: FileInfo[]) => {
     if (!fs.length) return;
@@ -374,7 +397,7 @@ export default function App() {
     const fa = await readVersion(va);
     const fb = bIsFile ? (vb as FileInfo) : await readVersion(vb as any);
     if (!fa || !fb) { flash(t('往来稿里的文件不见了')); return false; }
-    await Promise.all([loadFile(0, fa), loadFile(1, fb)]);
+    await loadBoth(fa, fb);
     return true;
   };
   /** 2.0 I3：已在比较页时留在当前模式；从首页打开进富文本；review = 点版本链里的进度，进修订审阅 */
@@ -388,7 +411,7 @@ export default function App() {
     setThread(null);
     if (!(await loadPair(va, vb))) return;
     setThread({ id: th.id, a: va.id, b: vb.id });
-    setCompared(true);
+    enterCompare();
     if (review) setTab(2); else if (!wasCompared) setTab(0);
   };
   const updThread = (id: string, f: (th: Thread) => Thread) => commitLib({ ...libRef.current, threads: libRef.current.threads.map((x) => (x.id === id ? f(x) : x)) });
@@ -502,7 +525,7 @@ export default function App() {
       if (!(await loadPair(va, f, true))) return;
       setThread({ id: th.id, a: va.id, b: v.id });
       if (!compared) setTab(0); // 2.0 I3：已在比较页时留在当前模式
-      setCompared(true);
+      enterCompare();
       flash(t('已加为 V{n}', { n: v.n }));
     } catch (e: any) { flash(String(e?.message || e)); }
   };
@@ -635,22 +658,27 @@ export default function App() {
     return pb ? { tpl: pb.item.tpl, v: pb.item as TplVersion, score: pb.score } : null;
   }, [compared, A, B, lib, matchOff]);
   const startFromTemplate = async (v: TplVersion) => {
-    setTplDlg(null);
+    if (openKey.current) return;
     const tpl = libRef.current.templates.find((x) => x.versions.some((y) => y.id === v.id));
-    const f = await readVersion(v);
-    if (!f) { flash(t('模板文件不见了')); return; }
-    setThread(null);
-    await loadFile(0, f);
-    setCompared(true); setTab(0);
-    if (tpl) setTplThread({ tid: tpl.id, v });
+    await withOpening('tpl', async () => {
+      const f = await readVersion(v);
+      if (!f) { setTplDlg(null); flash(t('模板文件不见了')); return; }
+      // 弹窗留到读好为止，文件名从弹窗里走到工具栏
+      let d: DocModel | null = null;
+      try { d = await loadDoc(f); } catch { /* 下面退回原来的读法 */ }
+      setThread(null);
+      if (d) { const da = d; setErrs((e) => [null, e[1]]); setDocs((ds) => [da, ds[1]]); } else { setTplDlg(null); await loadFile(0, f); }
+      enterCompare(); setTplDlg(null); setTab(0);
+      if (tpl) setTplThread({ tid: tpl.id, v });
+    });
   };
   // 用模板比较的结果自动成为往来稿（等两份文件都读好）
   const [tplThread, setTplThread] = useState<{ tid: string; v: TplVersion } | null>(null);
-  useEffect(() => { if (tplThread && compared && A && B && !busy[0] && !busy[1] && A.sha256 === tplThread.v.file.sha) { const x = tplThread; setTplThread(null); saveAsThread(x); } }, [tplThread, compared, A, B, busy]);
+  useEffect(() => { if (tplThread && compared && A && B && !busy[0] && !busy[1] && A.sha256 === tplThread.v.file.sha) { const x = tplThread; setTplThread(null); enterDone().then(() => saveAsThread(x)); } }, [tplThread, compared, A, B, busy]);
   const trySample = async () => {
     try {
-      await Promise.all([loadFile(0, await sampleFile('示例合同_v1.docx')), loadFile(1, await sampleFile('示例合同_v2.docx'))]);
-      setCompared(true); setTab(0);
+      await loadBoth(await sampleFile('示例合同_v1.docx'), await sampleFile('示例合同_v2.docx'));
+      enterCompare(); setTab(0);
     } catch { flash(t('示例文件没能打开')); }
   };
 
@@ -676,7 +704,7 @@ export default function App() {
   useEffect(() => {
     api.initialPaths().then(async (ps: string[]) => {
       for (let i = 0; i < Math.min(2, ps.length); i++) await loadFile(i as Side, await api.readPath(ps[i]));
-      if (ps.length >= 2) setCompared(true);
+      if (ps.length >= 2) enterCompare();
     });
     return api.onOpenPath(async (p: string) => {
       const f = await api.readPath(p);
@@ -1344,6 +1372,8 @@ export default function App() {
 
   // ---------- 菜单 & 键盘 ----------
   const canCompare = !!(A && B) && !busy[0] && !busy[1];
+  // 2.0.9（R16）：节日布置
+  const { fest, play: festPlay } = useFestival(prefs.festive, !compared);
   // 里程碑（1.9 · M12）：本机计数，每开始比较一对新文件 +1；第 10 / 100 / 1000 份时对对举奖杯
   const counted = useRef('');
   useEffect(() => {
@@ -1358,11 +1388,13 @@ export default function App() {
     if (themeSeen.current !== theme && theme === 'dark' && prefs.mascotWalk) { markSeen('egg:sunglasses'); flash(t('天黑了，戴上墨镜。'), 'sunglasses'); }
     themeSeen.current = theme;
   }, [theme]);
-  const startCompare = () => { if (canCompare) { setCompared(true); setTab(0); setChangedSides([]); } };
+  const startCompare = () => { if (canCompare) { enterFrom(null); enterCompare(); setTab(0); setChangedSides([]); } };
   const clearAll = () => { dropReviewUndo(); clearPageCaches(); setThread(null); setDocs([null, null]); setCompared(false); setErrs([null, null]); ocrRun.current++; setOcr({ status: 'idle' }); setChangedSides([]); setLostBanner(null); lastLoaded.current = null; };
   const swap = () => { dropReviewUndo(); setThread(null); setDocs(([a, b]) => [b, a]); ocrRun.current++; setOcr({ status: 'idle' }); };
   const actions = useRef<any>({});
   // 1.9.1 底部层级：首页有底栏，提示条要让开它
+  // 2.0.9：文件名从首页走到工具栏。放在工具栏自适应（useLayoutEffect）之后，下一帧才量位置
+  useLayoutEffect(() => { if (compared && A && B) playEnter(); else if (!compared) cancelEnter(); }, [compared, !!A, !!B]);
   useEffect(() => { document.documentElement.dataset.view = compared && A && B ? 'compare' : 'home'; }, [compared, !!A, !!B]);
   // 1.9.1 小彩蛋：两份一字不差时撒一小把彩纸（只在第一次，跟着彩纸开关）
   const [sameBurst, setSameBurst] = useState(0);
@@ -1437,7 +1469,7 @@ export default function App() {
   }, []);
 
   const settingsValues: SettingsValues = {
-    lang, theme, paperFollowTheme: prefs.paperFollowTheme, sound: prefs.sound, celebrate: prefs.celebrate, mascotWalk: prefs.mascotWalk,
+    lang, theme, paperFollowTheme: prefs.paperFollowTheme, sound: prefs.sound, celebrate: prefs.celebrate, mascotWalk: prefs.mascotWalk, festive: prefs.festive,
     reviewerName: prefs.reviewerName, reviewerInitials: prefs.reviewerInitials, authorName: prefs.authorName, commentAccepted: prefs.commentAccepted,
     draftName: prefs.draftName, finalName: prefs.finalName, draftMissing: prefs.draftMissing,
     riskMoney: prefs.riskMoney, riskDate: prefs.riskDate, keywords: prefs.keywords, autoCheckUpdate: prefs.autoCheckUpdate,
@@ -1453,6 +1485,20 @@ export default function App() {
 
   const modals = (
     <>
+      {/* 2.0.9（R23）：首页「最近比较」的「…」也用它，以前只画在比较页里，在首页点了没反应 */}
+      {saveAsk && (
+        <Modal title={t('存为往来稿')} className="save-th" onClose={() => setSaveAsk(null)}
+          footer={<><button type="button" className="btn" onClick={() => setSaveAsk(null)}>{t('取消')}</button><button type="button" className="btn primary" disabled={!saveAsk.name.trim()} onClick={() => { const x = saveAsk; setSaveAsk(null); x.run({ name: x.name.trim(), oursA: x.oursA }); }}>{t('存为往来稿')}</button></>}>
+          <label className="fld"><b>{t('名称')}</b><TextInput autoFocus value={saveAsk.name} onChange={(e) => setSaveAsk({ ...saveAsk, name: e.target.value })} aria-label={t('往来稿名称')}
+            onKeyDown={(e) => { if (e.key === 'Enter' && saveAsk.name.trim()) { const x = saveAsk; setSaveAsk(null); x.run({ name: x.name.trim(), oursA: x.oursA }); } }} /></label>
+          <div className="fld"><b>{t('谁是我方')}</b>
+            <Seg full value={saveAsk.oursA ? 'a' : 'b'} onChange={(v) => setSaveAsk({ ...saveAsk, oursA: v === 'a' })} options={[['a', t('原始文档')], ['b', t('修改后文档')]]} label={t('谁是我方')} />
+          </div>
+          {[saveAsk.a, saveAsk.b].map((n, i) => { const ours = (i === 0) === saveAsk.oursA; return (
+            <div key={i} className="ver-row static"><span className={`vn ${ours ? 'ours' : 'theirs'}`}>V{i + 1}</span><span className="sd">{ours ? t('我方') : t('对方')}</span><MidName name={n} /><span /></div>
+          ); })}
+        </Modal>
+      )}
       {demo && <DemoDialog kind={demo} onClose={() => setDemo(null)} />}
       {tutorial && <TutorialDialog onClose={() => setTutorial(false)} onDemo={(k) => { setTutorial(false); setDemo(k); }} />}
       {keysOpen && <KeysModal onClose={() => setKeysOpen(false)} onTutorial={openTutorial} />}
@@ -1654,8 +1700,9 @@ export default function App() {
         if (f.pasted && !got[i]) { flash(t('粘贴的内容太大，当时没有保存，请重新粘贴')); return; }
         if (!f.pasted && !(await api.exists(f.path))) { flash(t('找不到「{f}」，它可能被移动或删除了', { f: f.name })); return; }
       }
-      await Promise.all(sides.map(async (f: any, i: number) => loadFile(i as Side, got[i] ?? await api.readPath(f.path))));
-      setCompared(true); setTab(0);
+      const fs = await Promise.all(sides.map(async (f: any, i: number) => got[i] ?? await api.readPath(f.path) as FileInfo));
+      await loadBoth(fs[0], fs[1]);
+      enterCompare(); setTab(0);
     };
     const missing = 2 - (A ? 1 : 0) - (B ? 1 : 0);
     // 老用户 / 新用户（beta.7 · 首页排布）：库里有往来稿、模板或最近比较，就用紧凑布局
@@ -1673,7 +1720,7 @@ export default function App() {
     const actThreads = live(lib.threads).filter((x) => !x.archived), archThreads = live(lib.threads).filter((x) => x.archived);
     const dropsEl = (
       <div className={homeShort ? 'drops compact' : `drops sized ${split.compact ? 'compact' : 'tall'}${split.anim ? ' anim' : ''}`} style={homeShort ? undefined : split.style}>
-        <DropZone side={0} compact={homeShort || split.compact} tall={!homeShort && !split.compact} doc={A} loading={busy[0]} error={errs[0]} onOpen={() => open(0)} onFiles={(f) => onFiles(0, f)} onClear={() => setDocs((d) => [null, d[1]])} onPaste={() => setPasteSide(0)} />
+        <DropZone side={0} compact={homeShort || split.compact} tall={!homeShort && !split.compact} doc={A} loading={busy[0]} error={errs[0]} fest={fest} play={festPlay} onOpen={() => open(0)} onFiles={(f) => onFiles(0, f)} onClear={() => setDocs((d) => [null, d[1]])} onPaste={() => setPasteSide(0)} />
         <div className="vs"><button className="btn plain icon vs-ic" title={`${t('交换左右')} · ${kbd('mod+shift+S')}`} aria-label={t('交换左右')} onClick={swap}><I.IconSwap /></button></div>
         <DropZone side={1} compact={homeShort || split.compact} tall={!homeShort && !split.compact} doc={B} loading={busy[1]} error={errs[1]} onOpen={() => open(1)} onFiles={(f) => onFiles(1, f)} onClear={() => setDocs((d) => [d[0], null])} onPaste={() => setPasteSide(1)} />
       </div>
@@ -1702,7 +1749,7 @@ export default function App() {
     );
     return (
       <MascotOn.Provider value={prefs.mascotWalk}>
-      <div className={`app home fit${veteran ? '' : ' first'}${prefs.mascotWalk ? ' peek' : ''}`}>
+      <div className={`app home fit${veteran ? '' : ' first'}${prefs.mascotWalk ? ' peek' : ''}`} onClickCapture={(e) => { const x = (e.target as HTMLElement).closest('.row-open')?.closest<HTMLElement>('.rec-row'); if (x) enterFrom(x); }}>
         {/* 1.8.1：首页用 header / main / footer 三个区域，读屏和键盘导航能跳转 */}
         {/* 2.0.4：品牌行跟内容对齐——字标、隐私标、帮助 / 设置排成一行，左右都和下面的卡片对齐；不画底色和分隔线 */}
         <header className="home-top drag">
@@ -1730,7 +1777,7 @@ export default function App() {
                     <span className="mod-sub fmt">{t('支持 Word（.docx）、PDF、TXT，可以一次拖入两份')}</span>
                     <span className="grow" />
                     {/* 2.0.5：对对站在示例按钮左边；2.0.6：气泡只在有事时出现，不常驻 */}
-                    <HomePeek inline mini ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)} />
+                    <HomePeek inline mini ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)} festive={prefs.festive} fest={fest} play={festPlay} />
                     {!A && !B ? !recent.length && !actThreads.length && <button type="button" className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>
                       : A && B ? <button type="button" className="btn sm" onClick={() => setDocs([null, null])}>{t('清空重选')}</button>
                       : <button type="button" className="btn sm" onClick={() => open(A ? 1 : 0)}>{t('补上{s}', { s: sideLabel(A ? 1 : 0) })}</button>}
@@ -1789,11 +1836,11 @@ export default function App() {
                                 {recentShown.map(({ r, i }) => (
                                   <RecentRow key={i} a={r.a} b={r.b} time={timeAgo(r.time)} prog={r.a.sha && r.b.sha ? reviewProgress(pairKey(r.a.sha, r.b.sha)) : null} thread={recentThread(r)}
                                     saving={savingRecent === r.a.path + '\n' + r.b.path}
-                                    pasted={r.a.pasted && r.b.pasted ? 2 : r.a.pasted || r.b.pasted ? 1 : 0} onOpen={() => openRecent(r)} onSave={r.a.pasted || r.b.pasted ? undefined : () => saveRecentAsThread(r)} onRemove={() => api.recentRemove(i).then(setRecent)} />
+                                    pasted={r.a.pasted && r.b.pasted ? 2 : r.a.pasted || r.b.pasted ? 1 : 0} opening={opening === 'r' + i} onOpen={() => withOpening('r' + i, () => openRecent(r))} onSave={r.a.pasted || r.b.pasted ? undefined : () => saveRecentAsThread(r)} onRemove={() => api.recentRemove(i).then(setRecent)} />
                                 ))}
                               </div>
                         ) : homeTab === 'threads' ? (
-                          <ThreadsList threads={showArch ? archThreads : actThreads} archived={showArch} query={homeQ} onOpen={(th) => openThread(th)} onRename={(th, name) => updThread(th.id, (x) => ({ ...x, name, updated: Date.now() }))}
+                          <ThreadsList threads={showArch ? archThreads : actThreads} archived={showArch} query={homeQ} opening={opening} onOpen={(th) => withOpening(th.id, () => openThread(th))} onRename={(th, name) => updThread(th.id, (x) => ({ ...x, name, updated: Date.now() }))}
                             onArchive={(th, on) => updThread(th.id, (x) => ({ ...x, archived: on ? Date.now() : undefined }))} onDelete={deleteThread} onDemo={() => setDemo('lib')} />
                         ) : (
                           <TemplatesList lib={lib} query={homeQ} threadCount={(tid) => live(lib.threads).filter((x) => x.tpl?.tid === tid).length} onUse={(tp) => setTplDlg(tp.id)} onAddVersion={addTplVersion}
@@ -2293,19 +2340,6 @@ export default function App() {
         {reusable.length > 0 && <MenuItem icon={<I.IconClock />} onClick={() => { closePop(); setReuseAsk(true); }}>{t('沿用上轮结论…（{n} 处）', { n: reusable.length })}</MenuItem>}
         {!activeTh && A && B && A.file.path && B.file.path && <MenuItem icon={<I.IconPlusDoc />} onClick={() => { closePop(); saveAsThread(); }}>{t('存为往来稿')}</MenuItem>}
       </Popover>
-      {saveAsk && (
-        <Modal title={t('存为往来稿')} className="save-th" onClose={() => setSaveAsk(null)}
-          footer={<><button type="button" className="btn" onClick={() => setSaveAsk(null)}>{t('取消')}</button><button type="button" className="btn primary" disabled={!saveAsk.name.trim()} onClick={() => { const x = saveAsk; setSaveAsk(null); x.run({ name: x.name.trim(), oursA: x.oursA }); }}>{t('存为往来稿')}</button></>}>
-          <label className="fld"><b>{t('名称')}</b><TextInput autoFocus value={saveAsk.name} onChange={(e) => setSaveAsk({ ...saveAsk, name: e.target.value })} aria-label={t('往来稿名称')}
-            onKeyDown={(e) => { if (e.key === 'Enter' && saveAsk.name.trim()) { const x = saveAsk; setSaveAsk(null); x.run({ name: x.name.trim(), oursA: x.oursA }); } }} /></label>
-          <div className="fld"><b>{t('谁是我方')}</b>
-            <Seg full value={saveAsk.oursA ? 'a' : 'b'} onChange={(v) => setSaveAsk({ ...saveAsk, oursA: v === 'a' })} options={[['a', t('原始文档')], ['b', t('修改后文档')]]} label={t('谁是我方')} />
-          </div>
-          {[saveAsk.a, saveAsk.b].map((n, i) => { const ours = (i === 0) === saveAsk.oursA; return (
-            <div key={i} className="ver-row static"><span className={`vn ${ours ? 'ours' : 'theirs'}`}>V{i + 1}</span><span className="sd">{ours ? t('我方') : t('对方')}</span><MidName name={n} /><span /></div>
-          ); })}
-        </Modal>
-      )}
       {replaceAsk && (() => {
         const th = libRef.current.threads.find((y) => y.id === replaceAsk.th.id) || replaceAsk.th;
         const hit = th.rounds.filter((r) => r.a === replaceAsk.v.id || r.b === replaceAsk.v.id);

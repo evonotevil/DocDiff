@@ -57,13 +57,14 @@ export function NoMatch({ q }: { q: string }) {
 }
 
 /** 2.0.5：记录行右侧的审阅状态——进度条 + 已决定 / 全部；审完打勾；没开始写「未开始」 */
-export function RowStatus({ prog, saving, text }: { prog?: { total: number; decided: number } | null; saving?: boolean; text?: string }) {
+export function RowStatus({ prog, saving, opening, text }: { prog?: { total: number; decided: number } | null; saving?: boolean; /** 2.0.9：文件大，读得久 */ opening?: boolean; text?: string }) {
   const has = !!(prog && prog.total);
   const done = has && prog!.decided >= prog!.total;
   const part = has && !done && prog!.decided > 0;   // 2.0.8：一处都没决定就写「未开始」，和最近比较一致
   return (
-    <span className={`rc-st rr-st${saving ? ' busy' : done ? ' done' : part ? ' part' : ''}`} role={saving ? 'status' : undefined}>
+    <span className={`rc-st rr-st${saving || opening ? ' busy' : done ? ' done' : part ? ' part' : ''}`} role={saving || opening ? 'status' : undefined}>
       {saving ? <><span className="spin-dot" aria-hidden="true" />{t('正在存为往来稿…')}</>
+        : opening ? <><span className="spin-dot" aria-hidden="true" />{t('正在打开…')}</>
         : text !== undefined ? text
         : done ? <><I.IconOk />{t('已审完')}</>
         : part ? <><span className="rr-bar" aria-hidden="true"><i style={{ width: `${Math.round((prog!.decided / prog!.total) * 100)}%` }} /></span>{t('{d} / {n}', { d: prog!.decided, n: prog!.total })}</>
@@ -180,7 +181,8 @@ export function MatchNotice({ title, body, action, onUse, onDismiss }: { title: 
  * 「最近比较」的一行（1.8 · R1）：共同的名字只写一次，第二行写两边不同的那一段 · 时间；状态在右侧固定一列。
  * 属于往来稿的一对写往来稿名和“V1 → V3”；两份文件名没有共同部分时退回“A → B”。完整文件名在悬停里。
  */
-export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, saving, pasted = 0 }: {
+export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, saving, opening, pasted = 0 }: {
+  opening?: boolean;
   /** 1.9.1：正在后台存为往来稿 */
   saving?: boolean;
   a: { name: string; ext: string }; b: { name: string; ext: string }; time: string;
@@ -203,7 +205,7 @@ export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, 
         : <span className="rc-name rr-name pair"><MidName name={a.name} title={false} /><span className="rr-arr" aria-label={t('到')}>→</span><MidName name={b.name} title={false} /></span>}
       {!noVer && <span className="rc-ver rr-diff">{pn && <><b>{pn.a}</b><span className="rr-arr" aria-label={t('到')}>→</span><b>{pn.b}</b></>}{pasted === 1 && <span className="rr-paste">{pn ? ' · ' : ''}{t('一边是粘贴的文字')}</span>}</span>}
       <span className="rc-time rr-time">{time}</span>
-      <RowStatus prog={prog} saving={saving} />
+      <RowStatus prog={prog} saving={saving} opening={opening} />
       <button ref={more} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} disabled={saving} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><I.IconMore /></button>
       <Popover anchor={more} open={menu} onClose={() => setMenu(false)} width={260} className="pop-menu" label={t('更多')}>
         {onSave && <MenuItem icon={<I.IconPlusDoc />} onClick={() => { setMenu(false); onSave(); }}>{t('存为往来稿')}</MenuItem>}

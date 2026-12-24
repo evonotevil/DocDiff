@@ -5,6 +5,10 @@ import { Mascot, Bubble, useFade, useLeave, useMascotOn } from './Mascot';
 import { homeLine, POKE } from '../lib/mascot/lines';
 import { markSeen, gate, careAllowed, careShown, careOffToday } from '../lib/mascot/store';
 import type { Pose } from '../lib/mascot/svg';
+import { festProp } from '../lib/mascot/lines';
+import { holidayOn } from '../lib/mascot/holidays';
+import type { Fest } from '../lib/mascot/festival';
+import { FestBubble } from './Festival';
 
 interface Shot { act?: string; pose?: Pose; mood?: 'happy' | 'cheer' | 'think' | 'sleepy' | 'oops'; line?: string; n: number }
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -24,15 +28,17 @@ type PeekProps = { ready: boolean; error: boolean; justDone: boolean; narrow: bo
   /** 2.0.5：36px 的小号 */
   mini?: boolean;
   /** 2.0.4：趴在新比较卡片上沿探头（下半身在卡片后面） */
-  perch?: boolean };
+  perch?: boolean;
+  /** 2.0.9：节日布置的开关；fest = 今天在哪个节日的 5 天里（气泡一直留着那句修订）；play = 今天第一次看到 */
+  festive?: boolean; fest?: Fest | null; play?: boolean };
 export function HomePeek(p: PeekProps) { return useMascotOn() ? <HomePeekInner {...p} /> : null; }
-function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble, perch, mini }: PeekProps) {
+function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble, perch, mini, festive = true, fest = null, play }: PeekProps) {
   const on = true;
   const n = useRef(0);
   const shot = (s: Omit<Shot, 'n'>) => setShot({ ...s, n: ++n.current });
   const [s, setShot] = useState<Shot>(() => {
-    const l = homeLine(new Date(), justDone, document.documentElement.dataset.theme === 'dark');
-    return { act: l.act || (l.pose ? 'peek' : pick(['peek', 'wave', 'blink', 'jump', 'stretch'])), pose: l.pose, line: l.text, n: 0 };
+    const l = homeLine(new Date(), justDone, document.documentElement.dataset.theme === 'dark', festive);
+    return { act: l.act || (l.pose ? 'peek' : pick(['peek', 'wave', 'blink', 'jump', 'stretch'])), pose: l.pose, line: l.fest ? undefined : l.text, n: 0 };
   });
   const [drag, setDrag] = useState(false);
   const [doze, setDoze] = useState(false);
@@ -101,10 +107,13 @@ function HomePeekInner({ ready, error, justDone, narrow, quiet, inline, noBubble
   const cur: Shot = doze ? { act: 'doze', n: -1 } : drag ? { pose: { arms: 'point', look: -3 }, line: t('放这儿！'), n: -2 } : s;
   const text = doze ? null : drag ? t('放这儿！') : bubble ? bubble.slice(bubble.indexOf('|') + 1) : null;
   const say = !noBubble && (perch || inline || !narrow) && !quiet ? text : null;
-  return <PeekView {...{ perch, inline, narrow, mini, cur, doze, say, setOver, onDown, onUp, onClick }} sayKey={s.n + (drag ? 'd' : '')} />;
+  // 2.0.9：别的话说完、没有提示条挡着时，回到节日那句
+  const keep = fest && !noBubble && (perch || inline || !narrow) && !quiet && !doze && !drag ? fest : null;
+  const dress = festive ? (fest ? festProp(fest) : holidayOn()?.prop) : undefined;
+  return <PeekView {...{ keep, play, dress, perch, inline, narrow, mini, cur, doze, say, setOver, onDown, onUp, onClick }} sayKey={s.n + (drag ? 'd' : '')} />;
 }
 /** 探头的外观。单独一个组件，气泡离开时能把淡出放完 */
-function PeekView({ perch, inline, narrow, mini, cur, doze, say, sayKey, setOver, onDown, onUp, onClick }: any) {
+function PeekView({ keep, play, dress, perch, inline, narrow, mini, cur, doze, say, sayKey, setOver, onDown, onUp, onClick }: any) {
   const [shown, out] = useLeave<string>(say, 220);   // --dur-advance
   const key = useRef(sayKey);
   if (say) key.current = sayKey;
@@ -112,10 +121,10 @@ function PeekView({ perch, inline, narrow, mini, cur, doze, say, sayKey, setOver
     <div className={`home-peek${perch ? ' perch' : inline ? ' inline' : narrow ? ' narrow' : ''}${mini ? ' mini' : ''}`}>
       <div className="peek-clip">
         <div className="peek-body" onPointerDown={onDown} onPointerUp={onUp} onPointerEnter={() => setOver(true)} onPointerLeave={() => { onUp(); setOver(false); }} onClick={onClick}>
-          <Mascot size={mini ? 36 : perch ? 56 : inline ? 44 : 72} act={cur.act} pose={cur.pose} mood={cur.mood} alive={!doze} replay={cur.n} />
+          <Mascot size={mini ? 36 : perch ? 56 : inline ? 44 : 72} act={cur.act} pose={cur.pose} mood={cur.mood} alive={!doze} replay={cur.n} dress={dress} />
         </div>
       </div>
-      {shown && <Bubble key={key.current} text={shown} out={out} />}
+      {shown ? <Bubble key={key.current} text={shown} out={out} /> : keep && <FestBubble fest={keep} play={play} />}
     </div>
   );
 }
