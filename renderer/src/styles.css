@@ -564,12 +564,11 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 [data-platform='mac'][data-fullscreen='1'] .nav-h { padding-left: var(--space-4); }
 .tbar .tb-nav { margin-right: 2px; }
 .tbar .btn { flex: none; }
-.filechip { flex: none; max-width: min(280px, 25%); min-width: 96px; display: flex; align-items: center; gap: var(--space-2); height: var(--control-m); padding: 0 var(--space-3) 0 var(--space-1-5); border: 2px solid var(--swan); border-radius: var(--radius-m); background: var(--surface); cursor: pointer; position: relative; }
+.filechip { flex: none; max-width: min(var(--chip-cap, 280px), 25%); min-width: 96px; display: flex; align-items: center; gap: var(--space-2); height: var(--control-m); padding: 0 var(--space-3) 0 var(--space-1-5); border: 2px solid var(--swan); border-radius: var(--radius-m); background: var(--surface); cursor: pointer; position: relative; }
 .filechip:hover { background: var(--hover); }
 .filechip.over { border-color: var(--macaw); background: var(--macaw-tint); }
 .filechip.open { border-color: var(--macaw); }
 .filechip .badge { flex: none; min-width: 0; height: 20px; padding: 0 var(--space-1-5); border-radius: var(--radius-xs); }
-.filechip .who { flex: none; font-size: var(--fs-12); font-weight: 800; color: var(--text-2); }
 .filechip .name { min-width: 0; overflow: hidden; display: flex; font-size: var(--fs-13); font-weight: 700; color: var(--eel); white-space: nowrap; }
 .filechip .fn-h { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .filechip .fn-t { flex: none; }
@@ -1197,8 +1196,7 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 .tbar[data-level="1"] .tb-copy, .tbar[data-level="2"] .tb-copy, .tbar[data-level="3"] .tb-copy, .tbar[data-level="4"] .tb-copy,
 .tbar[data-level="2"] .tb-export, .tbar[data-level="3"] .tb-export, .tbar[data-level="4"] .tb-export { width: var(--control-m); padding: 0; }
 .tbar[data-level="1"] .tb-copy .lbl, .tbar[data-level="2"] .tb-copy .lbl, .tbar[data-level="3"] .tb-copy .lbl, .tbar[data-level="4"] .tb-copy .lbl,
-.tbar[data-level="2"] .tb-export .lbl, .tbar[data-level="3"] .tb-export .lbl, .tbar[data-level="4"] .tb-export .lbl,
-.tbar[data-level="2"] .filechip .who, .tbar[data-level="3"] .filechip .who, .tbar[data-level="4"] .filechip .who { display: none; }
+.tbar[data-level="2"] .tb-export .lbl, .tbar[data-level="3"] .tb-export .lbl, .tbar[data-level="4"] .tb-export .lbl { display: none; }
 
 /* 弹窗按规范（beta.3）：标题 22/900，内边距 32，段间距 24，控件 48，按钮右对齐、不加分隔线 */
 .modal-head h2 { font-size: var(--fs-22); }
@@ -1545,9 +1543,9 @@ h1, h2, h3 { color: var(--title); font-weight: 700; margin: 0; }
 .mod-tabs { display: flex; align-items: stretch; gap: var(--space-4); align-self: stretch; margin-left: 2px; }
 .mod-tabs button { position: relative; display: inline-flex; align-items: center; gap: var(--space-1-5); padding: 0 2px; border: 0; background: none; font: 800 var(--fs-15) var(--round); color: var(--text-2); cursor: pointer; }
 .mod-tabs button:hover { color: var(--title); }
-.mod-tabs button.on { color: var(--macaw); font-weight: 900; }
+.mod-tabs button.on { color: var(--macaw-ink); font-weight: 900; } /* 2.0.8：蓝字一律 macaw-ink，macaw 只画线和底 */
 .mod-tabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; border-radius: var(--radius-2xs); background: var(--macaw); }
-.mod-tabs button.on .cnt { color: var(--macaw); }
+.mod-tabs button.on .cnt { color: var(--macaw-ink); }
 .mod-tabs button:focus-visible { outline-offset: -3px; }
 /* 空卡片：72px 插画 + 一句标题 + 一句说明（+ 看看怎么用） */
 .empty-card { height: 100%; min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-4); text-align: center; }
@@ -2275,3 +2273,50 @@ html:not(.kbd-nav) :focus-visible { outline: none; }
 .win-btns .wb.close:active { background: #f1707a; color: #fff; } /* token-exempt: Windows 关闭按钮的系统红 */
 .win-btns.blur { color: var(--hare); }
 [data-fullscreen='1'] .win-btns { display: none; }
+
+/* =========================================================
+   2.0.8：栏标题（R15 / R18）· 工具栏先压文件名（R17）· 首页小修（R19）· 页眉块（R21）
+   ========================================================= */
+.side-head { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; font: 800 var(--fs-13) var(--round); color: var(--text-2); white-space: nowrap; }
+.side-head .role { overflow: hidden; text-overflow: ellipsis; }
+.side-head .vn { flex: none; font-weight: 900; font-variant-numeric: tabular-nums; }
+.side-head .vn.ours { color: var(--macaw-ink); }
+.side-head .vn.theirs { color: var(--bee-ink); }
+.side-head .badge { flex: none; }
+.side-head .nm { min-width: 0; font-weight: 700; }
+.side-head > i { flex: none; width: 3px; height: 14px; border-radius: var(--radius-2xs); }
+.side-head > i.del { background: var(--d-del-solid); }
+.side-head > i.ins { background: var(--d-ins-solid); }
+.rich .colhead .side-head { flex: 0 1 auto; }
+.ch-legend { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; }
+.ch .t { display: flex; align-items: center; }
+/* 两栏：左右标题各对到自己那一栏；右边 24 是变更地图 */
+.ch.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; padding: 0 var(--space-6) 0 0; container-type: inline-size; }
+.ch-a, .ch-b { display: flex; align-items: center; gap: var(--space-2); min-width: 0; height: 100%; }
+.ch-a { padding-left: 62px; } /* token-exempt: 行号列 50 + 正文内边距 12，标题对到正文 */
+.ch-b { padding-left: 64px; } /* token-exempt: 同上，再加中间 2px 分隔线 */
+.ch-b .grow { flex: 1; }
+.ch-b .side-head { flex: 0 1 auto; }
+.ch.two.img { padding-right: var(--space-4); }
+.ch.two.img .ch-a { padding-left: var(--space-4); }
+.ch.two.img .ch-b { padding-left: var(--space-1-5); }
+.ch-both { display: none; }
+@container (max-width: 760px) { /* 放不下时两个标题都写在左边，右边让给视图选项 */
+  .ch-b { justify-content: flex-end; }
+  .ch-b .side-head { display: none; }
+  .ch-both { display: inline; white-space: nowrap; }
+  .ch-b .grow { display: none; }
+}
+/* 文件片压到 180 以下：去掉类型标签（扩展名已经写明） */
+.tbar[data-chip="tight"] .filechip .badge { display: none; }
+.tbar[data-chip="tight"] .filechip { padding-left: var(--space-3); }
+/* 收按钮文字之前，审阅进度条也先缩到最短 */
+.tbar:not([data-level="0"]) .tb-prog { width: 96px; } /* token-exempt: 进度条最短 */
+/* 还没放齐：说明还差什么，不做成按钮的样子 */
+.btn.btn.waiting:disabled { --bg-b: var(--side); --b: var(--swan); --fg-b: var(--text-2); border-bottom-width: 2px; }
+/* 两份文件名不同时：箭头紧跟第一个名字；版本列空着就让给名字 */
+.recent-row .rr-name.pair .mid-name { flex: 0 1 auto; }
+@media (min-width: 1000px) { .rec-row.no-ver .rc-name { grid-column: 2 / span 2; } }
+/* 页眉、页脚、脚注只有一两行，纸片不用正文那么大的上下留白 */
+.rich .cell.sec-s.first { padding-top: var(--space-4); }
+.rich .cell.sec-s.last { padding-bottom: var(--space-4); }

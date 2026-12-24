@@ -85,4 +85,8 @@ export const EN_203: Record<string, string> = {
   '界面放大 / 缩小': 'Zoom in / out',
   '界面恢复原大小': 'Actual size',
   '全屏': 'Full screen',
+  // 2.0.8
+  '还差 1 份文档': 'Add one more file', '还差 2 份文档': 'Add two files',
+  '两份叠在一起，框里是不同的地方': 'Both versions overlaid; boxes mark what differs',
+  '左边是{a}，右边是{b}': 'Left: {a} · Right: {b}',
 };

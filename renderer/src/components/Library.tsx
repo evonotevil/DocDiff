@@ -60,12 +60,13 @@ export function NoMatch({ q }: { q: string }) {
 export function RowStatus({ prog, saving, text }: { prog?: { total: number; decided: number } | null; saving?: boolean; text?: string }) {
   const has = !!(prog && prog.total);
   const done = has && prog!.decided >= prog!.total;
+  const part = has && !done && prog!.decided > 0;   // 2.0.8：一处都没决定就写「未开始」，和最近比较一致
   return (
-    <span className={`rc-st rr-st${saving ? ' busy' : done ? ' done' : has ? ' part' : ''}`} role={saving ? 'status' : undefined}>
+    <span className={`rc-st rr-st${saving ? ' busy' : done ? ' done' : part ? ' part' : ''}`} role={saving ? 'status' : undefined}>
       {saving ? <><span className="spin-dot" aria-hidden="true" />{t('正在存为往来稿…')}</>
         : text !== undefined ? text
         : done ? <><I.IconOk />{t('已审完')}</>
-        : has ? <><span className="rr-bar" aria-hidden="true"><i style={{ width: `${Math.round((prog!.decided / prog!.total) * 100)}%` }} /></span>{t('{d} / {n}', { d: prog!.decided, n: prog!.total })}</>
+        : part ? <><span className="rr-bar" aria-hidden="true"><i style={{ width: `${Math.round((prog!.decided / prog!.total) * 100)}%` }} /></span>{t('{d} / {n}', { d: prog!.decided, n: prog!.total })}</>
         : t('未开始')}
     </span>
   );
@@ -192,13 +193,15 @@ export function RecentRow({ a, b, time, prog, thread, onOpen, onSave, onRemove, 
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const pn = thread ? { common: thread.name, a: thread.a, b: thread.b } : pasted === 2 ? { common: t('粘贴的文字'), a: t('原始'), b: t('修改后') } : pairName(a.name, b.name) || sameStem(a, b);
+  // 2.0.8：版本列没有内容时不占位，名字一直写到时间那一列
+  const noVer = !pn && pasted !== 1;
   return (
-    <div className={`lib-row rec-row recent-row${saving ? ' saving' : ''}`} aria-busy={saving || undefined}>
+    <div className={`lib-row rec-row recent-row${noVer ? ' no-ver' : ''}${saving ? ' saving' : ''}`} aria-busy={saving || undefined}>
       <button type="button" className="row-open" disabled={saving} title={`${a.name}\n→ ${b.name}`} aria-label={t('打开比较：{a} → {b}', { a: a.name, b: b.name })} onClick={onOpen} />
       <TypeTag type={b.ext} />
       {pn ? <span className="rc-name rr-name"><MidName name={pn.common} title={false} /></span>
         : <span className="rc-name rr-name pair"><MidName name={a.name} title={false} /><span className="rr-arr" aria-label={t('到')}>→</span><MidName name={b.name} title={false} /></span>}
-      <span className="rc-ver rr-diff">{pn && <><b>{pn.a}</b><span className="rr-arr" aria-label={t('到')}>→</span><b>{pn.b}</b></>}{pasted === 1 && <span className="rr-paste">{pn ? ' · ' : ''}{t('一边是粘贴的文字')}</span>}</span>
+      {!noVer && <span className="rc-ver rr-diff">{pn && <><b>{pn.a}</b><span className="rr-arr" aria-label={t('到')}>→</span><b>{pn.b}</b></>}{pasted === 1 && <span className="rr-paste">{pn ? ' · ' : ''}{t('一边是粘贴的文字')}</span>}</span>}
       <span className="rc-time rr-time">{time}</span>
       <RowStatus prog={prog} saving={saving} />
       <button ref={more} type="button" className="btn sm plain icon" aria-label={t('更多')} title={t('更多')} disabled={saving} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><I.IconMore /></button>

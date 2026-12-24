@@ -128,7 +128,6 @@ export function FilePill({ side, doc, onOpen, onFiles, changed, onSave, classNam
       <button ref={ref} type="button" className={`filechip ${d.over ? 'over' : ''}${menu ? ' open' : ''} ${className}`} {...d.props} onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu}
         title={`${doc.file.path || doc.file.name}\n${t('点一下换文件或存为往来稿，也可以直接把文件拖进来')}`} aria-label={`${sideLabel(side)}：${doc.file.name}`}>
         <span className={`badge ${doc.type}`}>{doc.type.toUpperCase()}</span>
-        <span className="who">{t(side ? '修改后' : '原始')}</span>
         <span className="name">{(() => { const [h, tl] = splitName(doc.file.name); return <><span className="fn-h">{h}</span><span className="fn-t">{tl}</span></>; })()}</span>
         {changed && <span className="chg-dot" title={t('已更新')} />}
       </button>

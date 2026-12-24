@@ -6,6 +6,7 @@ import type { DiffResult, Row } from '../lib/engine';
 import { BlockGroup, RTok, splitCm } from '../components/DocBlock';
 import type { CmRowView } from '../lib/comments';
 import { CommentPin } from '../components/Comments';
+import { SideHead } from '../components/CanvasHead';
 import { t } from '../lib/i18n';
 import { fmtText, blockTagText, blockNoteText } from '../lib/describe';
 import { useSections, SecHead, SecHeadProps } from './sections';
@@ -146,7 +147,7 @@ function charAt(span: HTMLElement, x: number, y: number): number {
   return lo;
 }
 
-export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel, hideUnchanged, cm, cmOpen, jumpTo, toolsSlot }: { A: DocModel; B: DocModel; res: DiffResult; selCid: number | null; onSel: (id: number) => void; hideUnchanged: boolean; toolsSlot?: (el: HTMLElement | null) => void;
+export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel, hideUnchanged, cm, cmOpen, jumpTo, toolsSlot, verA, verB }: { /** 2.0.8：往来稿的版本（"3|ours"），标题行用 */ verA?: string; verB?: string; A: DocModel; B: DocModel; res: DiffResult; selCid: number | null; onSel: (id: number) => void; hideUnchanged: boolean; toolsSlot?: (el: HTMLElement | null) => void;
   /** 1.9.5：批注（每行的批注标和点线）、打开着的批注、要跳到的行（检查器里点了没有修订的批注） */
   cm?: Map<number, CmRowView>; cmOpen?: string | null; jumpTo?: { row: number; n: number } | null }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -489,7 +490,7 @@ export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel,
   const frame = (b: Box | undefined, cls: string) => b && <div className={`line-frame ${cls}`} style={{ top: b.top, left: b.left, width: b.width, height: b.height }} />;
   const renderItem = (v: Item, vi: number) => {
     if (isSec(v)) return <SecHead key={'s' + vi} {...(v as { sec: SecHeadProps }).sec} span />;
-    const edge = (vi === 0 || isSec(visible[vi - 1]) ? ' first' : '') + (vi === visible.length - 1 || isSec(visible[vi + 1]) ? ' last' : '');
+    const edge = (vi === 0 || isSec(visible[vi - 1]) ? ' first' : '') + (vi === visible.length - 1 || isSec(visible[vi + 1]) ? ' last' : '') + (typeof v === 'number' && rows[v].sec && rows[v].sec !== 'body' ? ' sec-s' : '');
     if (typeof v !== 'number') {
       const f = v as { fold: number[] };
       const expand = () => setExpanded((st) => { const x = new Set(st); f.fold.forEach((i) => x.add(i)); return x; });
@@ -514,8 +515,9 @@ export const RichView = React.memo(function RichView({ A, B, res, selCid, onSel,
         <div className={`rich doc chunked`} ref={richRef}>
           <div className="rich-head">
             {/* 2.0.0 打磨 L1：文件标签和「只看变化」开关同一行，整行吸顶 */}
-            <div className="colhead"><span className={`badge ${A.type}`}>{A.type.toUpperCase()}</span><span className="nm" title={A.file.name}>{A.file.name}</span></div>
-            <div className="colhead"><span className={`badge ${B.type}`}>{B.type.toUpperCase()}</span><span className="nm" title={B.file.name}>{B.file.name}</span><span className="rh-tools" ref={toolsSlot} /></div>
+            {/* 2.0.8（R15）：工具栏已经写了类型和文件名，这里只写这一栏是什么；往来稿写版本号和文件名 */}
+            <div className="colhead"><SideHead side={0} type={A.type} name={A.file.name} ver={verA} /></div>
+            <div className="colhead"><SideHead side={1} type={B.type} name={B.file.name} ver={verB} /><span className="rh-tools" ref={toolsSlot} /></div>
           </div>
           {chunks.map((c, ci) => isMounted(ci, c)
             ? <div key={'c' + bOf(c)} className="rich-chunk" data-chunk={ci} ref={(el) => { if (el) chunkEls.current.set(ci, el); else chunkEls.current.delete(ci); }}>{c.items.map(({ it, vi }) => renderItem(it, vi))}</div>

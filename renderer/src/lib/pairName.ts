@@ -16,8 +16,13 @@ export function pairName(aName: string, bName: string): { common: string; a: str
   const cutS = (x: string, n: number) => { let k = n; while (k > 0 && !SEP.test(x[x.length - k]) && !SEP.test(x[x.length - k - 1] ?? '-')) k--; return k; };
   p = Math.min(cutP(a, p), cutP(b, p));
   s = Math.min(cutS(a, s), cutS(b, s));
-  const pre = trimSep(a.slice(0, p)), suf = trimSep(a.slice(a.length - s));
-  const da = trimSep(a.slice(p, a.length - s)), db = trimSep(b.slice(p, b.length - s));
+  // 2.0.8（R20）：不同的那一段写在括号里时，括号不留在共同的名字里（「保密协议（-）」→「保密协议」）
+  const rawPre = trimSep(a.slice(0, p)), rawSuf = trimSep(a.slice(a.length - s));
+  const open = rawPre.match(/[（(\[【]+$/)?.[0] || '', close = rawSuf.match(/^[）)\]】]+/)?.[0] || '';
+  const pre = trimSep(rawPre.slice(0, rawPre.length - open.length)), suf = trimSep(rawSuf.slice(close.length));
+  // 只有一半括号留在共同部分里时（「合同（我方）V1」/「合同（对方）V2」），还给不同的那一段
+  const own = (x: string) => trimSep((open && !close ? open : '') + x + (close && !open ? close : ''));
+  const da = own(a.slice(p, a.length - s)), db = own(b.slice(p, b.length - s));
   const common = pre && suf ? `${pre}-${suf}` : pre || suf;
   if (Array.from(common).length < 2 || !da || !db) return null;
   return { common, a: da, b: db };

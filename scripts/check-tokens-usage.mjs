@@ -19,8 +19,8 @@ const bad = [];
 body.split('\n').forEach((line, i) => {
   const at = base + i + 1;
   const exempt = /token-exempt/.test(line);
-  // 用到但没定义的变量（例外也要查）；行内样式设置的变量（--v、--rc、--rh 等）在这里登记
-  for (const m of line.matchAll(/var\((--[\w-]+)/g)) if (!defined.has(m[1]) && !['--v', '--rc', '--rh'].includes(m[1])) bad.push(`${at}: 没有定义的变量 ${m[1]}`);
+  // 用到但没定义的变量（例外也要查）；行内样式设置的变量（--v、--rc、--rh、--chip-cap 等）在这里登记
+  for (const m of line.matchAll(/var\((--[\w-]+)/g)) if (!defined.has(m[1]) && !['--v', '--rc', '--rh', '--chip-cap'].includes(m[1])) bad.push(`${at}: 没有定义的变量 ${m[1]}`);
   if (exempt) return;
   const decls = line.split(/[;{}]/);
   for (const d of decls) {

@@ -39,6 +39,7 @@ import { RichView } from './views/RichView';
 import { PlainView } from './views/PlainView';
 import { RedlineView } from './views/RedlineView';
 import { ImageView, ImgMode, useImagePages } from './views/ImageView';
+import { SideHead } from './components/CanvasHead';
 import { DetailsView } from './views/DetailsView';
 import { noteText, riskTag } from './lib/describe';
 import { useDiff } from './lib/useDiff';
@@ -1528,13 +1529,17 @@ export default function App() {
   const fitToolbar = useCallback(() => {
     const el = tbRef.current;
     if (!el) return;
-    for (let l = 0; l <= 4; l++) {
-      el.dataset.level = String(l);
+    const fits = () => {
       // 2.0.7：scrollWidth 不把“挤进右内边距”算作溢出，而 Windows 的右内边距正是窗口按钮的位置，要按内容区右边比
       const room = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight);
       const last = Math.max(...Array.from(el.children, (c) => c.getBoundingClientRect().right));
-      if (last <= room + 1 && el.scrollWidth <= el.clientWidth + 1) break;
-    }
+      return last <= room + 1 && el.scrollWidth <= el.clientWidth + 1;
+    };
+    // 2.0.8（R17）：先压文件名（280 → 150），还放不下才收按钮文字：复制摘要 → 导出 → 生成审阅稿
+    el.dataset.level = '0';
+    // 压到 180 以下时去掉类型标签：扩展名已经写明类型，位置让给文件名结尾
+    for (const cap of [280, 240, 210, 180, 150]) { el.style.setProperty('--chip-cap', `${cap}px`); el.dataset.chip = cap <= 180 ? 'tight' : ''; if (fits()) return; }
+    for (let l = 1; l <= 4; l++) { el.dataset.level = String(l); if (fits()) break; }
   }, []);
   // 完成页的交接区（beta.7 · D1 / D3 / E3）：只有审阅稿真的写好了，才说“要发给对方的就是这份”
   const finalBtn = (hasDraft: boolean) => heldN > 0
@@ -1709,6 +1714,8 @@ export default function App() {
         </header>
         <Popover anchor={helpRef} open={helpOpen} onClose={() => setHelpOpen(false)} width={240} className="pop-menu" label={t('帮助')} align="end">
           <MenuItem icon={<I.IconPlay />} onClick={() => { setHelpOpen(false); openTutorial(); }}>{t('新手教程（1 分钟）')}</MenuItem>
+          {/* 2.0.8：有了记录以后，首页右上角不再放这个按钮，收到这里 */}
+          <MenuItem icon={<I.IconRich />} onClick={() => { setHelpOpen(false); trySample(); }}>{t('用示例合同试一下')}</MenuItem>
           <MenuItem icon={<I.IconPlay />} onClick={() => { setHelpOpen(false); setDemo('lib'); }}>{t('往来稿怎么用')}</MenuItem>
           <MenuItem icon={<I.IconPlay />} onClick={() => { setHelpOpen(false); setDemo('tpl'); }}>{t('模板怎么用')}</MenuItem>
           <MenuItem icon={<I.IconKeyboard />} onClick={() => { setHelpOpen(false); setShowSettings('keys'); }}>{t('帮助与快捷键')}</MenuItem>
@@ -1724,14 +1731,14 @@ export default function App() {
                     <span className="grow" />
                     {/* 2.0.5：对对站在示例按钮左边；2.0.6：气泡只在有事时出现，不常驻 */}
                     <HomePeek inline mini ready={!!canCompare} error={!!(errs[0] || errs[1])} justDone={doneRef.current} narrow={homeNarrow} quiet={!!(toast || undoToast)} />
-                    {!A && !B ? <button type="button" className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>
+                    {!A && !B ? !recent.length && !actThreads.length && <button type="button" className="btn sm" onClick={trySample}>{t('用示例合同试一下')}</button>
                       : A && B ? <button type="button" className="btn sm" onClick={() => setDocs([null, null])}>{t('清空重选')}</button>
                       : <button type="button" className="btn sm" onClick={() => open(A ? 1 : 0)}>{t('补上{s}', { s: sideLabel(A ? 1 : 0) })}</button>}
                   </div>
                   <div className="mod-b">{dropsEl}{matchNotices}
                     <div className="new-cta">
-                      <button className="btn primary big" disabled={!canCompare} onClick={startCompare} aria-describedby="new-cta-hint">{t('开始比较')}</button>
-                      <span id="new-cta-hint" className="sr-only">{canCompare ? t('齐了！也可以直接按 Enter') : busy[0] || busy[1] ? t('正在读取文档…') : t('还差 {n} 个文档', { n: missing })}</span>
+                      <button className={`btn primary big${canCompare ? '' : ' waiting'}`} disabled={!canCompare} onClick={startCompare} aria-describedby="new-cta-hint">{canCompare ? t('开始比较') : busy[0] || busy[1] ? t('正在读取文档…') : t(missing === 1 ? '还差 1 份文档' : '还差 2 份文档')}</button>
+                      <span id="new-cta-hint" className="sr-only">{canCompare ? t('齐了！也可以直接按 Enter') : ''}</span>
                     </div>
                   </div>
                 </section>
@@ -1851,8 +1858,17 @@ export default function App() {
     {ocr.status === 'running' ? <button className="btn sm" onClick={cancelOcr}>{t('取消识别')}</button>
       : ocrRes ? <button className="btn sm" onClick={() => runOcr()}>{t('重新识别')}</button> : null}
   </>);
-  // 2.0.0 设计评审 V3：富文本 / 图像两栏各有文件标签，画布标题不再重复
-  const canvasTitle = tab === 0 || tab === 3 ? '' : t(tab === 2 ? '修改后文档' : tab === 5 ? '文件详情' : '原始文档 · 修改后文档');
+  // 2.0.8（R15 / R18）：两栏的模式各自对到自己那一栏；合并成一栏时写图例；叠在一起时说明怎么看
+  const verOf = (side: 0 | 1) => { const v = activeTh && thread ? activeTh.versions.find((x) => x.id === (side ? thread.b : thread.a)) : null; return v ? `${v.n}|${v.side}` : undefined; };
+  const verA = verOf(0), verB = verOf(1);
+  const sideHead = (side: 0 | 1, bar?: boolean) => { const d = side ? B : A; return <SideHead side={side} type={d.type} name={d.file.name} ver={side ? verB : verA} bar={bar} />; };
+  const shortSide = (side: 0 | 1) => { const v = side ? verB : verA; return v ? ` V${v.split('|')[0]}` : t(side ? '修改后文档' : '原始文档'); };
+  const textTab = tab === 1 || (tab === 4 && !!ocrRes);
+  const twoCols = (textTab && prefs.layout === 'split') || (tab === 3 && prefs.imgMode === 'split');
+  const canvasTitle: React.ReactNode = tab === 5 ? t('文件详情') : tab === 2 ? sideHead(1)
+    : textTab ? <span className="ch-legend">{sideHead(0, true)}{sideHead(1, true)}</span>
+    : tab === 3 && prefs.imgMode === 'diff' ? t('两份叠在一起，框里是不同的地方')
+    : tab === 3 && prefs.imgMode === 'slider' ? t('左边是{a}，右边是{b}', { a: shortSide(0), b: shortSide(1) }) : '';
 
   // 主体
   let body: React.ReactNode = null;
@@ -1882,7 +1898,7 @@ export default function App() {
       <button className="btn primary" onClick={diffJob.retry}>{t('重新比较')}</button>
     </div>
   );
-  else if (tab === 0 && richRes && RA && RB) body = richRes.rows.length ? <RichView toolsSlot={setRichSlot} A={RA} B={RB} res={richRes} selCid={selCid} onSel={setSelCid} hideUnchanged={prefs.hideRich} cm={cmRich} cmOpen={cmOpen?.keys[0] ?? null} jumpTo={cmJump} />
+  else if (tab === 0 && richRes && RA && RB) body = richRes.rows.length ? <RichView toolsSlot={setRichSlot} verA={verA} verB={verB} A={RA} B={RB} res={richRes} selCid={selCid} onSel={setSelCid} hideUnchanged={prefs.hideRich} cm={cmRich} cmOpen={cmOpen?.keys[0] ?? null} jumpTo={cmJump} />
     : <div className="empty-state"><Mascot mood="oops" size={96} /><h2>{t('没找到可以比较的文字')}</h2><div>{t((A.type === 'pdf' || B.type === 'pdf') ? '如果是扫描件，试试「OCR 文本」或「图像」模式。' : '两份文档好像都是空的。')}</div></div>;
   else if (tab === 1 && plainRes && plainBlocks) body = <PlainView A={plainBlocks[0]} B={plainBlocks[1]} res={plainRes} selCid={selCid} onSel={setSelCid} layout={prefs.layout} wrap={prefs.wrap} hideUnchanged={prefs.hidePlain} />;
   else if (tab === 2 && richRes && RA && RB) body = changes.length || threads.length ? <RedlineView A={RA} B={RB} res={richRes} selCid={selCid} onSel={(id) => { setSelCid(id); set('rbCollapsed')(false); }} onBlank={() => set('rbCollapsed')(true)} decisions={decisions} innerRef={redlineRef} cm={cmRed} cmOpen={cmOpen?.keys[0] ?? null} jumpTo={cmJump} />
@@ -2130,7 +2146,12 @@ export default function App() {
 
       <main className="center">
         <h1 className="sr-only">{t('比较结果：{a} → {b}', { a: A?.file.name || '', b: B?.file.name || '' })}</h1>
-        {tab === 0 && richRes?.rows.length ? (richSlot && createPortal(canvasTools, richSlot)) : (
+        {tab === 0 && richRes?.rows.length ? (richSlot && createPortal(canvasTools, richSlot)) : twoCols ? (
+          <div className={`ch two${tab === 3 ? ' img' : ''}`}>
+            <div className="ch-a">{sideHead(0)}<span className="ch-both" aria-hidden="true"> · {shortSide(1)}</span></div>
+            <div className="ch-b">{sideHead(1)}<span className="grow" />{canvasTools}</div>
+          </div>
+        ) : (
           <div className="ch">
             <span className="t">{canvasTitle}</span>
             <span className="grow" />
