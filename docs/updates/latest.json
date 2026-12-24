@@ -1,12 +1,12 @@
 {
-  "version": "2.0.7",
-  "pubDate": "2026-12-22",
-  "notes": "· Windows 10 改用应用内窗口按钮，可用 --system-frame 恢复系统标题栏。修复 Windows 11 窄窗口下导出按钮和检查器开关被遮挡的问题。\n· 首页记录统一日期格式，同名文件只显示一次文件名，在版本列区分两份文档。\n· 快捷键表补充界面缩放、恢复原大小和全屏操作。",
+  "version": "2.0.8",
+  "pubDate": "2026-12-24",
+  "notes": "· 比较页简化文件名和栏标题，纯文本与 OCR 合并视图新增红绿图例。\n· 修订审阅时优先保留「生成审阅稿」和「导出」按钮文字，富文本视图缩小页眉、页脚占用的空间。\n· 首页显示还需添加的文档数量，优化历史记录中的文件名和审阅状态。",
   "downloads": {
-    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-2.0.7-mac-arm64.dmg",
-    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-2.0.7-mac-x64.dmg",
-    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-Setup-2.0.7.exe",
-    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.7/DocDiff-2.0.7-win-x64.zip",
-    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.7"
+    "mac-arm64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-2.0.8-mac-arm64.dmg",
+    "mac-x64": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-2.0.8-mac-x64.dmg",
+    "win-exe": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-Setup-2.0.8.exe",
+    "win-zip": "https://github.com/evonotevil/DocDiff/releases/download/v2.0.8/DocDiff-2.0.8-win-x64.zip",
+    "page": "https://github.com/evonotevil/DocDiff/releases/tag/v2.0.8"
   }
 }
